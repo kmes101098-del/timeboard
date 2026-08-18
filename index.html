@@ -104,21 +104,12 @@
     showStatus('同步中…');
     try {
       const data = await callApi({ action: 'getAppData', userId: state.userId });
-      
-      // 除錯提示：直接把撈到的資料狀態彈出來
-      if (!data.notes || data.notes.length === 0) {
-        alert(`【除錯資訊】\n目前 UserId: ${state.userId}\n後端回傳便條數: 0\n標籤數: ${data.tags ? data.tags.length : 0}`);
-      } else {
-        alert(`【除錯資訊】\n成功抓到 ${data.notes.length} 筆便條紙！`);
-      }
-
       state.notes = (data.notes || []).map(normalizeNote);
       state.tags = data.tags || [];
       render(); 
       showStatus('已同步'); 
       setTimeout(() => showStatus(''), 1200);
     } catch (error) { 
-      alert('同步發生錯誤：' + (error.message || String(error)));
       showStatus(error.message || String(error), true); 
     }
   }
