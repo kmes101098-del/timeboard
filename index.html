@@ -441,11 +441,30 @@ body {
     return res;
   }
 
-  async function init() {
+ async function init() {
     try {
       if (!LIFF_ID) throw new Error('尚未設定 LIFF_ID');
       await liff.init({ liffId: LIFF_ID });
-      if (!liff.isLoggedIn()) { liff.login(); return; }
+
+      // 1. 若未登入，引導登入
+      if (!liff.isLoggedIn()) { 
+        liff.login(); 
+        return; 
+      }
+
+      // 2. 判斷環境：如果在外部瀏覽器（非 LINE 內部），顯示登出按鈕
+      if (!liff.isInClient()) {
+        const logoutBtn = document.getElementById('logoutButton');
+        logoutBtn.classList.remove('hidden');
+        logoutBtn.onclick = () => {
+          if (confirm('確定要登出當前 LINE 帳號嗎？')) {
+            liff.logout();
+            window.location.reload(); // 重新整理跳回 LINE 登入頁
+          }
+        };
+      }
+
+      // 3. 取得個人資料與同步清單
       const profile = await liff.getProfile();
       state.userId = profile.userId;
       document.getElementById('welcomeText').textContent = `嗨，${profile.displayName || 'LINE 使用者'}。把事情放進今天，讓思緒保持清楚。`;
