@@ -59,7 +59,6 @@
 
 <script>
   // ============ 設定區 ============
-  // 請將以下兩個值替換為你自己的
   const LIFF_ID = '2011127663-SEJS0izr';
   const API_URL = 'https://script.google.com/macros/s/AKfycbxeciIQaOJS6F5RVmVEyYc-FDqtT2EBfFFvQSzRlqdysXm_7iRL4lyrHNALJC6qMkA/exec';
   // ================================
@@ -68,16 +67,8 @@
 
   /** 呼叫 Google Apps Script API */
   async function callApi(data) {
-  const url = API_URL + '?payload=' + encodeURIComponent(JSON.stringify(data));
-  const response = await fetch(url, { method: 'GET' });
-  const text = await response.text();
-  try {
-    return JSON.parse(text);
-  } catch (e) {
-    throw new Error('API 回傳格式錯誤：' + text.substring(0, 200));
-  }
-}
-    // Google Apps Script 會回傳 redirect，fetch 會自動 follow
+    const url = API_URL + '?payload=' + encodeURIComponent(JSON.stringify(data));
+    const response = await fetch(url, { method: 'GET' });
     const text = await response.text();
     try {
       return JSON.parse(text);
@@ -90,26 +81,41 @@
     try {
       if (!LIFF_ID) throw new Error('尚未設定 LIFF_ID');
       await liff.init({ liffId: LIFF_ID });
-      if (!liff.isLoggedIn()) { liff.login(); return; }
+      if (!liff.isLoggedIn()) { 
+        liff.login(); 
+        return; 
+      }
       const profile = await liff.getProfile();
       state.userId = profile.userId;
       document.getElementById('welcomeText').textContent = `嗨，${profile.displayName || 'LINE 使用者'}。把事情放進今天，讓思緒保持清楚。`;
       await refresh();
-    } catch (error) { showStatus(error.message || String(error), true); }
+    } catch (error) { 
+      showStatus(error.message || String(error), true); 
+    }
   }
 
   async function refresh() {
     showStatus('同步中…');
     try {
       const data = await callApi({ action: 'getAppData', userId: state.userId });
+      if (data.error) throw new Error(data.error);
       state.notes = (data.notes || []).map(normalizeNote);
       state.tags = data.tags || [];
-      render(); showStatus('已同步'); setTimeout(() => showStatus(''), 1200);
-    } catch (error) { showStatus(error.message || String(error), true); }
+      render(); 
+      showStatus('已同步'); 
+      setTimeout(() => showStatus(''), 1200);
+    } catch (error) { 
+      showStatus(error.message || String(error), true); 
+    }
   }
 
   function normalizeNote(note) {
-    return { ...note, DueAt: note.DueAt ? new Date(note.DueAt) : null, ReminderAt: note.ReminderAt ? new Date(note.ReminderAt) : null, tagsArray: String(note.Tags || '').split(',').map(x => x.trim()).filter(Boolean) };
+    return { 
+      ...note, 
+      DueAt: note.DueAt ? new Date(note.DueAt) : null, 
+      ReminderAt: note.ReminderAt ? new Date(note.ReminderAt) : null, 
+      tagsArray: String(note.Tags || '').split(',').map(x => x.trim()).filter(Boolean) 
+    };
   }
 
   function render() {
@@ -120,7 +126,10 @@
     });
     const todayKey = dateKey(new Date());
     const groups = {};
-    filtered.forEach(note => { const key = note.DueAt ? dateKey(note.DueAt) : 'undated'; (groups[key] ||= []).push(note); });
+    filtered.forEach(note => { 
+      const key = note.DueAt ? dateKey(note.DueAt) : 'undated'; 
+      (groups[key] ||= []).push(note); 
+    });
     const orderedKeys = Object.keys(groups).sort((a, b) => a === 'undated' ? 1 : b === 'undated' ? -1 : a.localeCompare(b));
     document.getElementById('notesContainer').innerHTML = orderedKeys.length ? orderedKeys.map(key => groupHtml(key, groups[key], key === todayKey)).join('') : emptyHtml();
     document.getElementById('todayCount').textContent = state.notes.filter(n => n.DueAt && dateKey(n.DueAt) === todayKey && !n.Completed).length;
@@ -184,19 +193,36 @@
       dueAt: document.getElementById('dueAtInput').value,
       reminderAt: document.getElementById('reminderAtInput').value
     };
-    try { await callApi(payload); closeModal(); await refresh(); } catch (error) { showStatus(error.message || String(error), true); }
+    try { 
+      await callApi(payload); 
+      closeModal(); 
+      await refresh(); 
+    } catch (error) { 
+      showStatus(error.message || String(error), true); 
+    }
   }
 
   async function toggleComplete(id) {
     const note = state.notes.find(n => n.ID === id);
     if (!note) return;
-    try { await callApi({ action: 'toggleComplete', userId: state.userId, id: id, completed: !note.Completed }); await refresh(); } catch (error) { showStatus(error.message || String(error), true); }
+    try { 
+      await callApi({ action: 'toggleComplete', userId: state.userId, id: id, completed: !note.Completed }); 
+      await refresh(); 
+    } catch (error) { 
+      showStatus(error.message || String(error), true); 
+    }
   }
 
   async function deleteCurrent() {
     const id = document.getElementById('noteId').value;
     if (!id || !confirm('確定要刪除這張便條紙嗎？')) return;
-    try { await callApi({ action: 'deleteNote', userId: state.userId, id: id }); closeModal(); await refresh(); } catch (error) { showStatus(error.message || String(error), true); }
+    try { 
+      await callApi({ action: 'deleteNote', userId: state.userId, id: id }); 
+      closeModal(); 
+      await refresh(); 
+    } catch (error) { 
+      showStatus(error.message || String(error), true); 
+    }
   }
 
   document.getElementById('addButton').onclick = () => openModal();
@@ -207,6 +233,7 @@
   document.getElementById('searchInput').oninput = e => { state.search = e.target.value; render(); };
   document.getElementById('closeButton').onclick = () => { if (liff.isInClient()) liff.closeWindow(); else window.close(); };
   document.getElementById('noteModal').onclick = e => { if (e.target.id === 'noteModal') closeModal(); };
+  
   init();
 </script>
 </body>
