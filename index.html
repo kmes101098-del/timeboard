@@ -650,8 +650,25 @@ body {
   function showStatus(text, error = false) { const el = document.getElementById('status'); el.textContent = text; el.className = `status ${error ? 'error' : ''}`; }
   function localDateValue(d) { if (!d) return ''; const z = new Date(d.getTime() - d.getTimezoneOffset() * 60000); return z.toISOString().slice(0,16); }
 
+  // 輔助函式：根據選取的開始/截止時間，自動計算並填入前 1 小時提醒
+  function autoSetReminderDefault() {
+    const startVal = document.getElementById('startAtInput').value;
+    const dueVal = document.getElementById('dueAtInput').value;
+    const reminderInput = document.getElementById('reminderAtInput');
+    
+    const baseTimeStr = startVal || dueVal;
+    // 當有設定時間，且提醒時間欄位尚未手動輸入過時才自動填入
+    if (baseTimeStr && !reminderInput.value) {
+      const baseDate = new Date(baseTimeStr);
+      const reminderDate = new Date(baseDate.getTime() - 60 * 60 * 1000); // 扣除 1 小時
+      reminderInput.value = localDateValue(reminderDate);
+    }
+  }
+
   function openModal(id = '') {
-    state.editingId = id; const note = state.notes.find(n => n.ID === id);
+    state.editingId = id; 
+    const note = state.notes.find(n => n.ID === id);
+    
     document.getElementById('modalTitle').textContent = note ? '編輯便條紙' : '新增便條紙';
     document.getElementById('noteId').value = note?.ID || '';
     document.getElementById('titleInput').value = note?.Title || '';
@@ -659,13 +676,34 @@ body {
     document.getElementById('tagsInput').value = note?.Tags || '';
     document.getElementById('subjectiveScoreInput').value = String(note?.SubjectiveScore || 3);
     document.getElementById('costScoreInput').value = String(note?.CostScore || 1);
-    document.getElementById('startAtInput').value = localDateValue(note?.StartAt);
-    document.getElementById('dueAtInput').value = localDateValue(note?.DueAt);
-    document.getElementById('reminderAtInput').value = localDateValue(note?.ReminderAt);
+    
+    const startVal = localDateValue(note?.StartAt);
+    const dueVal = localDateValue(note?.DueAt);
+    let reminderVal = localDateValue(note?.ReminderAt);
+
+    // 若為舊便條或未設定提醒時間，但有開始或截止時間時，自動預設填入前 1 小時
+    if (!reminderVal && (startVal || dueVal)) {
+      const baseDate = note?.StartAt || note?.DueAt;
+      if (baseDate) {
+        reminderVal = localDateValue(new Date(baseDate.getTime() - 60 * 60 * 1000));
+      }
+    }
+
+    document.getElementById('startAtInput').value = startVal;
+    document.getElementById('dueAtInput').value = dueVal;
+    document.getElementById('reminderAtInput').value = reminderVal;
+    
     document.getElementById('deleteFromModal').classList.toggle('hidden', !note);
     document.getElementById('noteModal').classList.remove('hidden');
   }
-  function closeModal() { document.getElementById('noteModal').classList.add('hidden'); }
+
+  function closeModal() { 
+    document.getElementById('noteModal').classList.add('hidden'); 
+  }
+
+  // 綁定輸入監聽：當使用者在彈窗中選擇開始或截止時間時，自動連動提醒時間
+  document.getElementById('startAtInput').addEventListener('change', autoSetReminderDefault);
+  document.getElementById('dueAtInput').addEventListener('change', autoSetReminderDefault);
 
   async function submitForm(event) {
     event.preventDefault();
