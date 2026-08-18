@@ -356,7 +356,7 @@ body {
   </div>
   <div style="display: flex; gap: 8px; align-items: center;">
     <!-- 僅在外部瀏覽器顯示的登出按鈕 -->
-    <button id="logoutButton" class="ghost-button hidden" type="button" style="height: 38px; padding: 0 12px; font-size: 12px;">登出</button>
+    <button id="logoutButton" class="ghost-button hidden" type="button" style="height: 38px; padding: 0 12px; font-size: 12px; border-radius: 999px; border: 1px solid rgba(0,0,0,0.1); background: #ffffff; cursor: pointer;">登出</button>
     <button id="closeButton" class="icon-button" type="button" title="關閉視窗">×</button>
   </div>
 </header>
@@ -446,38 +446,39 @@ body {
   }
 
  async function init() {
-    try {
-      if (!LIFF_ID) throw new Error('尚未設定 LIFF_ID');
-      await liff.init({ liffId: LIFF_ID });
+  try {
+    if (!LIFF_ID) throw new Error('尚未設定 LIFF_ID');
+    await liff.init({ liffId: LIFF_ID });
 
-      // 1. 若未登入，引導登入
-      if (!liff.isLoggedIn()) { 
-        liff.login(); 
-        return; 
-      }
-
-      // 2. 判斷環境：如果在外部瀏覽器（非 LINE 內部），顯示登出按鈕
-      if (!liff.isInClient()) {
-        const logoutBtn = document.getElementById('logoutButton');
-        logoutBtn.classList.remove('hidden');
-        logoutBtn.onclick = () => {
-          if (confirm('確定要登出當前 LINE 帳號嗎？')) {
-            liff.logout();
-            window.location.reload(); // 重新整理跳回 LINE 登入頁
-          }
-        };
-      }
-
-      // 3. 取得個人資料與同步清單
-      const profile = await liff.getProfile();
-      state.userId = profile.userId;
-      document.getElementById('welcomeText').textContent = `嗨，${profile.displayName || 'LINE 使用者'}。把事情放進今天，讓思緒保持清楚。`;
-      await refresh();
-    } catch (error) { 
-      showStatus(error.message || String(error), true); 
+    if (!liff.isLoggedIn()) { 
+      liff.login(); 
+      return; 
     }
-  }
 
+    // 判斷是否在外部瀏覽器（非 LINE App 內嵌瀏覽器）
+    const logoutBtn = document.getElementById('logoutButton');
+    if (logoutBtn) {
+      if (!liff.isInClient()) {
+        // 移除 hidden class，讓按鈕正常顯示
+        logoutBtn.classList.remove('hidden');
+      }
+
+      logoutBtn.onclick = () => {
+        if (confirm('確定要登出當前 LINE 帳號嗎？')) {
+          liff.logout();
+          window.location.reload();
+        }
+      };
+    }
+
+    const profile = await liff.getProfile();
+    state.userId = profile.userId;
+    document.getElementById('welcomeText').textContent = `嗨，${profile.displayName || 'LINE 使用者'}。把事情放進今天，讓思緒保持清楚。`;
+    await refresh();
+  } catch (error) { 
+    showStatus(error.message || String(error), true); 
+  }
+}
   async function refresh() {
     showStatus('同步中…');
     try {
