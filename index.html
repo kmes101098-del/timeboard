@@ -58,7 +58,7 @@
   </div>
 
 <script>
-  // ============ 設定區 ============
+// ============ 設定區 ============
   const LIFF_ID = '2011127663-SEJS0izr';
   const API_URL = 'https://script.google.com/macros/s/AKfycbxeciIQaOJS6F5RVmVEyYc-FDqtT2EBfFFvQSzRlqdysXm_7iRL4lyrHNALJC6qMkA/exec';
   // ================================
@@ -70,11 +70,16 @@
     const url = API_URL + '?payload=' + encodeURIComponent(JSON.stringify(data));
     const response = await fetch(url, { method: 'GET' });
     const text = await response.text();
+    let res;
     try {
-      return JSON.parse(text);
+      res = JSON.parse(text);
     } catch (e) {
       throw new Error('API 回傳格式錯誤：' + text.substring(0, 200));
     }
+    if (res && res.error) {
+      throw new Error(res.error);
+    }
+    return res;
   }
 
   async function init() {
@@ -90,6 +95,7 @@
       document.getElementById('welcomeText').textContent = `嗨，${profile.displayName || 'LINE 使用者'}。把事情放進今天，讓思緒保持清楚。`;
       await refresh();
     } catch (error) { 
+      alert('初始化失敗：' + error.message);
       showStatus(error.message || String(error), true); 
     }
   }
@@ -98,7 +104,6 @@
     showStatus('同步中…');
     try {
       const data = await callApi({ action: 'getAppData', userId: state.userId });
-      if (data.error) throw new Error(data.error);
       state.notes = (data.notes || []).map(normalizeNote);
       state.tags = data.tags || [];
       render(); 
@@ -109,11 +114,17 @@
     }
   }
 
+  function parseSafeDate(val) {
+    if (!val) return null;
+    const d = new Date(val);
+    return isNaN(d.getTime()) ? null : d;
+  }
+
   function normalizeNote(note) {
     return { 
       ...note, 
-      DueAt: note.DueAt ? new Date(note.DueAt) : null, 
-      ReminderAt: note.ReminderAt ? new Date(note.ReminderAt) : null, 
+      DueAt: parseSafeDate(note.DueAt), 
+      ReminderAt: parseSafeDate(note.ReminderAt), 
       tagsArray: String(note.Tags || '').split(',').map(x => x.trim()).filter(Boolean) 
     };
   }
@@ -121,7 +132,7 @@
   function render() {
     const query = state.search.toLowerCase();
     const filtered = state.notes.filter(note => {
-      const haystack = `${note.Title} ${note.Content} ${note.Tags}`.toLowerCase();
+      const haystack = `${note.Title || ''} ${note.Content || ''} ${note.Tags || ''}`.toLowerCase();
       return (!query || haystack.includes(query)) && (!state.activeTag || note.tagsArray.includes(state.activeTag));
     });
     const todayKey = dateKey(new Date());
@@ -149,9 +160,9 @@
   function noteHtml(note) {
     const overdue = note.DueAt && note.DueAt < new Date() && !note.Completed;
     const faded = state.activeTag && !note.tagsArray.includes(state.activeTag) ? 'faded' : '';
-    return `<article class="note-card urgency-${escapeAttr(note.Urgency)} ${overdue ? 'overdue' : ''} ${note.Completed ? 'completed' : ''} ${faded}" style="--note-color:${escapeAttr(note.Color || '#ede9fe')}">
+    return `<article class="note-card urgency-${escapeAttr(note.Urgency || 'normal')} ${overdue ? 'overdue' : ''} ${note.Completed ? 'completed' : ''} ${faded}" style="--note-color:${escapeAttr(note.Color || '#ede9fe')}">
       <div class="note-accent"></div><div class="note-body"><div class="note-top"><span class="urgency-label">${urgencyLabel(note.Urgency)}</span><button class="more-button" data-edit="${escapeAttr(note.ID)}" type="button">•••</button></div>
-      <h3>${escapeHtml(note.Title)}</h3>${note.Content ? `<p>${escapeHtml(note.Content)}</p>` : ''}<div class="note-meta">${note.DueAt ? `<span>◷ ${formatDateTime(note.DueAt)}</span>` : '<span>無期限</span>'}${note.ReminderAt ? `<span>提醒 ${formatTime(note.ReminderAt)}</span>` : ''}</div><div class="note-bottom"><div class="note-tags">${note.tagsArray.map(t => `<span>#${escapeHtml(t)}</span>`).join('')}</div><button class="check-button" data-complete="${escapeAttr(note.ID)}" type="button">${note.Completed ? '已完成' : '完成'}</button></div></div></article>`;
+      <h3>${escapeHtml(note.Title || '未命名待辦')}</h3>${note.Content ? `<p>${escapeHtml(note.Content)}</p>` : ''}<div class="note-meta">${note.DueAt ? `<span>◷ ${formatDateTime(note.DueAt)}</span>` : '<span>無期限</span>'}${note.ReminderAt ? `<span>提醒 ${formatTime(note.ReminderAt)}</span>` : ''}</div><div class="note-bottom"><div class="note-tags">${note.tagsArray.map(t => `<span>#${escapeHtml(t)}</span>`).join('')}</div><button class="check-button" data-complete="${escapeAttr(note.ID)}" type="button">${note.Completed ? '已完成' : '完成'}</button></div></div></article>`;
   }
 
   function emptyHtml() { return `<div class="empty-state"><div class="empty-icon">✦</div><h2>還沒有便條紙</h2><p>從 LINE 傳一句話，或按右上角新增第一張便條。</p></div>`; }
@@ -182,6 +193,10 @@
 
   async function submitForm(event) {
     event.preventDefault();
+    if (!state.userId) {
+      alert('未取得 LINE UserId，請確認是否透過 LINE 開啟');
+      return;
+    }
     const payload = {
       action: 'saveNote',
       userId: state.userId,
@@ -196,8 +211,10 @@
     try { 
       await callApi(payload); 
       closeModal(); 
+      document.getElementById('noteForm').reset();
       await refresh(); 
     } catch (error) { 
+      alert('儲存失敗：' + (error.message || String(error)));
       showStatus(error.message || String(error), true); 
     }
   }
@@ -209,6 +226,7 @@
       await callApi({ action: 'toggleComplete', userId: state.userId, id: id, completed: !note.Completed }); 
       await refresh(); 
     } catch (error) { 
+      alert('狀態更新失敗：' + (error.message || String(error)));
       showStatus(error.message || String(error), true); 
     }
   }
@@ -221,6 +239,7 @@
       closeModal(); 
       await refresh(); 
     } catch (error) { 
+      alert('刪除失敗：' + (error.message || String(error)));
       showStatus(error.message || String(error), true); 
     }
   }
