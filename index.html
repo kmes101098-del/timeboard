@@ -9,7 +9,7 @@
 :root{--ink:#172033;--muted:#718096;--line:#e8eaf2;--purple:#6657e8;--purple-dark:#4c3ed0;--surface:#fff;--bg:#f6f7fb;--shadow:0 14px 40px rgba(42,35,95,.08)}
 *{box-sizing:border-box}body{margin:0;background:linear-gradient(155deg,#f4f2ff 0%,#f9fbff 43%,#f8f5ed 100%);color:var(--ink);font-family:Inter,-apple-system,BlinkMacSystemFont,"Noto Sans TC","Segoe UI",sans-serif;min-height:100vh}.app-shell{max-width:780px;margin:auto;padding:22px 16px 60px}.app-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:26px}.eyebrow{font-size:10px;letter-spacing:2px;color:var(--purple);font-weight:800;margin:2px 0 6px}.app-header h1{font-size:34px;line-height:1;margin:0;letter-spacing:-1.5px}.muted{color:var(--muted);font-size:13px;margin:9px 0 0}.icon-button,.more-button{border:0;background:rgba(255,255,255,.8);width:38px;height:38px;border-radius:14px;color:var(--muted);font-size:22px;cursor:pointer}.icon-button:hover,.more-button:hover{background:#fff;color:var(--purple)}
 .summary-grid{display:grid;grid-template-columns:1.35fr 1fr 1fr;gap:10px;margin-bottom:20px}.summary-card{background:rgba(255,255,255,.73);border:1px solid rgba(255,255,255,.9);border-radius:20px;padding:15px;box-shadow:var(--shadow)}.summary-card.primary{background:linear-gradient(135deg,#695be8,#8c80f4);color:#fff}.summary-card span{font-size:11px;display:block;opacity:.8}.summary-card strong{display:block;font-size:26px;margin-top:5px}.toolbar{display:flex;gap:10px;align-items:center;margin-bottom:13px}.search-wrap{height:46px;background:#fff;border:1px solid var(--line);border-radius:15px;display:flex;align-items:center;padding:0 13px;flex:1;box-shadow:0 4px 14px rgba(42,35,95,.04)}.search-wrap span{font-size:24px;color:#9aa2b3;margin-right:7px}.search-wrap input{border:0;outline:0;width:100%;font-size:14px;background:transparent;color:var(--ink)}button{font-family:inherit}.primary-button,.danger-button,.ghost-button{border:0;border-radius:14px;padding:0 16px;height:44px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap}.primary-button{background:linear-gradient(135deg,var(--purple),#8a7df6);color:#fff;box-shadow:0 7px 17px rgba(102,87,232,.24)}.primary-button:hover{background:var(--purple-dark)}.ghost-button{background:#f2f3f8;color:var(--ink)}.danger-button{background:#fee2e2;color:#b42318}.tag-filters{display:flex;gap:7px;overflow-x:auto;padding:2px 1px 12px;scrollbar-width:none}.tag-filters::-webkit-scrollbar{display:none}.tag-chip{border:1px solid #dddff0;background:rgba(255,255,255,.68);color:#697086;border-radius:999px;padding:7px 12px;font-size:12px;cursor:pointer;white-space:nowrap}.tag-chip.selected{background:#e8e5ff;border-color:#bdb4ff;color:#5041d1;font-weight:700}.status{height:20px;font-size:12px;color:#7c8496;margin:0 2px 4px}.status.error{color:#c43f51}
-.note-group{margin:18px 0 25px}.group-title{display:flex;align-items:center;justify-content:space-between;margin:0 4px 9px}.group-title h2{font-size:15px;margin:0;letter-spacing:-.2px}.group-title span{font-size:11px;color:#9299a9}.today-group .group-title h2{color:var(--purple)}.note-card{display:flex;position:relative;background:var(--surface);border-radius:20px;margin:10px 0;overflow:hidden;box-shadow:var(--shadow);transition:.22s transform,.22s opacity,.22s filter}.note-card:hover{transform:translateY(-2px)}.note-accent{width:7px;background:var(--note-color);flex:none}.note-body{padding:15px 16px 14px;flex:1;min-width:0}.note-top{display:flex;justify-content:space-between;align-items:center}.urgency-label{font-size:10px;padding:4px 8px;border-radius:999px;background:var(--note-color);color:#555b70;font-weight:800}.urgency-urgent .urgency-label{color:#b42318}.urgency-high .urgency-label{color:#9a6700}.more-button{width:30px;height:25px;background:transparent;font-size:15px;letter-spacing:1px}.note-card h3{font-size:16px;margin:9px 0 5px;line-height:1.35}.note-card p{font-size:13px;line-height:1.5;color:#6b7285;margin:0 0 10px;white-space:pre-wrap;word-break:break-word}.note-meta{display:flex;flex-wrap:wrap;gap:12px;color:#8b93a5;font-size:11px}.note-bottom{display:flex;justify-content:space-between;align-items:center;margin-top:14px;gap:8px}.note-tags{display:flex;gap:5px;flex-wrap:wrap;color:#7064e1;font-size:11px}.check-button{border:1px solid #dddff0;background:#fff;border-radius:999px;color:#6255d9;font-size:11px;padding:6px 10px;cursor:pointer}.completed{opacity:.6}.completed h3{text-decoration:line-through}.overdue{animation:overduePulse 2.2s ease-in-out infinite;transform-origin:center}.overdue .note-meta{color:#c34e5b}.faded{opacity:.27;filter:saturate(.5)}@keyframes overduePulse{0%,100%{transform:scale(.99)}50%{transform:scale(.975)}}.empty-state{text-align:center;padding:60px 20px;color:#8b93a5}.empty-icon{width:68px;height:68px;display:grid;place-items:center;margin:auto;border-radius:24px;background:#e8e5ff;color:var(--purple);font-size:30px}.empty-state h2{font-size:17px;color:var(--ink);margin:17px 0 6px}.empty-state p{font-size:13px;margin:0}
+.note-group{margin:18px 0 25px}.group-title{display:flex;align-items:center;justify-content:space-between;margin:0 4px 9px}.group-title h2{font-size:15px;margin:0;letter-spacing:-.2px}.group-title span{font-size:11px;color:#9299a9}.today-group .group-title h2{color:var(--purple)}.note-card{display:flex;position:relative;background:var(--surface);border-radius:20px;margin:10px 0;overflow:hidden;box-shadow:var(--shadow);transition:.22s transform,.22s opacity,.22s filter}.note-card:hover{transform:translateY(-2px)}.note-accent{width:7px;background:var(--note-color);flex:none}.note-body{padding:15px 16px 14px;flex:1;min-width:0}.note-top{display:flex;justify-content:space-between;align-items:center;gap:8px}.urgency-badges{display:flex;gap:6px;align-items:center}.urgency-label{font-size:10px;padding:4px 8px;border-radius:999px;background:var(--note-color);color:#555b70;font-weight:800}.score-badge{font-size:11px;font-weight:800;padding:3px 7px;border-radius:8px;display:inline-flex;align-items:center;gap:3px}.score-critical{background:#fee2e2;color:#b42318;border:1px solid #fecdca}.score-high{background:#fef3c7;color:#b54708;border:1px solid #fedf89}.score-normal{background:#e0f2fe;color:#026aa2;border:1px solid #b9e6fe}.score-low{background:#f1f5f9;color:#475467;border:1px solid #e2e8f0}.more-button{width:30px;height:25px;background:transparent;font-size:15px;letter-spacing:1px}.note-card h3{font-size:16px;margin:9px 0 5px;line-height:1.35}.note-card p{font-size:13px;line-height:1.5;color:#6b7285;margin:0 0 10px;white-space:pre-wrap;word-break:break-word}.note-meta{display:flex;flex-wrap:wrap;gap:12px;color:#8b93a5;font-size:11px}.note-bottom{display:flex;justify-content:space-between;align-items:center;margin-top:14px;gap:8px}.note-tags{display:flex;gap:5px;flex-wrap:wrap;color:#7064e1;font-size:11px}.check-button{border:1px solid #dddff0;background:#fff;border-radius:999px;color:#6255d9;font-size:11px;padding:6px 10px;cursor:pointer}.completed{opacity:.6}.completed h3{text-decoration:line-through}.overdue{animation:overduePulse 2.2s ease-in-out infinite;transform-origin:center}.overdue .note-meta{color:#c34e5b}.faded{opacity:.27;filter:saturate(.5)}@keyframes overduePulse{0%,100%{transform:scale(.99)}50%{transform:scale(.975)}}.empty-state{text-align:center;padding:60px 20px;color:#8b93a5}.empty-icon{width:68px;height:68px;display:grid;place-items:center;margin:auto;border-radius:24px;background:#e8e5ff;color:var(--purple);font-size:30px}.empty-state h2{font-size:17px;color:var(--ink);margin:17px 0 6px}.empty-state p{font-size:13px;margin:0}
 .modal-backdrop{position:fixed;inset:0;background:rgba(22,25,49,.38);backdrop-filter:blur(5px);display:flex;align-items:flex-end;justify-content:center;padding:12px;z-index:20}.modal-backdrop.hidden,.hidden{display:none}.modal-card{background:#fff;border-radius:26px 26px 18px 18px;width:min(100%,620px);padding:20px 18px 17px;box-shadow:0 24px 70px rgba(22,25,49,.25);max-height:94vh;overflow:auto}.modal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}.modal-head h2{font-size:19px;margin:0}.modal-head .icon-button{background:#f2f3f8}.modal-card label{display:block;font-size:12px;font-weight:700;color:#586174;margin:12px 0}.modal-card input,.modal-card textarea,.modal-card select{display:block;width:100%;margin-top:6px;border:1px solid var(--line);border-radius:12px;padding:11px 12px;font:inherit;font-size:14px;color:var(--ink);outline:none;background:#fbfcff}.modal-card input:focus,.modal-card textarea:focus,.modal-card select:focus{border-color:#a49aff;box-shadow:0 0 0 3px #eceaff}.form-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}.form-hint{font-size:11px;color:#8b93a5;background:#f8f7ff;border-radius:12px;padding:10px 12px}.form-hint strong{color:#5b4dd5}.modal-actions{display:grid;grid-template-columns:auto 1fr auto auto;gap:8px;align-items:center;margin-top:17px}
 @media(max-width:430px){.app-shell{padding:18px 12px 50px}.app-header h1{font-size:30px}.summary-card{padding:13px 11px}.summary-card strong{font-size:23px}.toolbar{align-items:stretch}.primary-button{padding:0 12px}.form-row{grid-template-columns:1fr}.modal-backdrop{padding:0}.modal-card{border-radius:25px 25px 0 0;padding-bottom:calc(17px + env(safe-area-inset-bottom))}}
   </style>
@@ -47,12 +47,36 @@
       <div class="modal-head"><h2 id="modalTitle">新增便條紙</h2><button id="cancelButton" class="icon-button" type="button">×</button></div>
       <form id="noteForm">
         <input id="noteId" type="hidden">
-        <label>標題<input id="titleInput" required maxlength="200" placeholder="例如：畢業旅行"></label>
+        <label>標題<input id="titleInput" required maxlength="200" placeholder="例如：證照課"></label>
         <label>內容<textarea id="contentInput" rows="3" placeholder="補充說明（選填）"></textarea></label>
-        <div class="form-row"><label>標籤<input id="tagsInput" placeholder="活動, 重要"></label><label>急迫度<select id="urgencyInput"><option value="normal">一般</option><option value="high">重要</option><option value="urgent">緊急</option></select></label></div>
-        <div class="form-row"><label>開始時間 (選填)<input id="startAtInput" type="datetime-local"></label><label>截止時間<input id="dueAtInput" type="datetime-local"></label></div>
+        <label>標籤<input id="tagsInput" placeholder="課業, 活動"></label>
+        
+        <div class="form-row">
+          <label>主觀緊急程度 (S)
+            <select id="subjectiveScoreInput">
+              <option value="5">5 分 - 極致急件 / 馬上做</option>
+              <option value="4">4 分 - 重要 / 優先辦理</option>
+              <option value="3" selected>3 分 - 一般日常事項</option>
+              <option value="2">2 分 - 稍後處理</option>
+              <option value="1">1 分 - 慢慢來 / 有空再做</option>
+            </select>
+          </label>
+          <label>完成成本 / 協作規模 (C)
+            <select id="costScoreInput">
+              <option value="1" selected>1 分 - 個人獨立處理</option>
+              <option value="3">3 分 - 小組協作 (2~5人)</option>
+              <option value="5">5 分 - 多人/跨單位 (>10人)</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="form-row">
+          <label>開始時間 (選填)<input id="startAtInput" type="datetime-local"></label>
+          <label>截止時間<input id="dueAtInput" type="datetime-local"></label>
+        </div>
         <label>提醒時間<input id="reminderAtInput" type="datetime-local"></label>
-        <p class="form-hint">也可以直接在 LINE 傳送：<strong>畢業旅行 9/6-9/9 #活動</strong></p>
+        
+        <p class="form-hint">也可以直接在 LINE 傳送：<strong>證照課 8/31-9/2 #課業</strong></p>
         <div class="modal-actions"><button id="deleteFromModal" class="danger-button hidden" type="button">刪除</button><span></span><button class="ghost-button" id="cancelButton2" type="button">取消</button><button class="primary-button" type="submit">儲存便條</button></div>
       </form>
     </div>
@@ -115,13 +139,42 @@
   }
 
   function normalizeNote(note) {
+    const s = Number(note.SubjectiveScore) || (note.Urgency === 'urgent' ? 5 : (note.Urgency === 'high' ? 4 : 3));
+    const c = Number(note.CostScore) || 1;
     return { 
       ...note, 
+      SubjectiveScore: s,
+      CostScore: c,
       StartAt: parseSafeDate(note.StartAt),
       DueAt: parseSafeDate(note.DueAt), 
       ReminderAt: parseSafeDate(note.ReminderAt), 
       tagsArray: String(note.Tags || '').split(',').map(x => x.trim()).filter(Boolean) 
     };
+  }
+
+  /** 動態計算時間急迫度 T (1~5) */
+  function calculateT(dueAt) {
+    if (!dueAt || isNaN(dueAt.getTime())) return 1;
+    const diffHours = (dueAt.getTime() - Date.now()) / (1000 * 60 * 60);
+    if (diffHours <= 24) return 5; // 逾期或 24 小時內
+    if (diffHours <= 72) return 4; // 1~3 天
+    if (diffHours <= 168) return 3; // 3~7 天
+    if (diffHours <= 504) return 2; // 1~3 週 (21 天)
+    return 1; // 超過 3 週
+  }
+
+  /** 綜合評估分數公式：Score (1~10) */
+  function calculateTotalScore(s, t, c) {
+    const b = 0.4 * s + 0.5 * t + 0.1 * c;
+    const score = Math.round(1 + ((b - 1) / 4) * 9);
+    return Math.max(1, Math.min(10, score));
+  }
+
+  function getScoreBadge(score) {
+    if (score >= 9) return `<span class="score-badge score-critical">🔥 ${score} 分</span>`;
+    if (score >= 7) return `<span class="score-badge score-high">⚡ ${score} 分</span>`;
+    if (score >= 4) return `<span class="score-badge score-normal">📌 ${score} 分</span>`;
+    return `<span class="score-badge score-low">🌱 ${score} 分</span>`;
   }
 
   function render() {
@@ -185,17 +238,23 @@
   }
 
   function noteHtml(note) {
+    const t = calculateT(note.DueAt);
+    const score = calculateTotalScore(note.SubjectiveScore, t, note.CostScore);
     const overdue = note.DueAt && note.DueAt < new Date() && !note.Completed;
     const faded = state.activeTag && !note.tagsArray.includes(state.activeTag) ? 'faded' : '';
     const timeLabel = formatTimeRange(note.StartAt, note.DueAt);
 
-    return `<article class="note-card urgency-${escapeAttr(note.Urgency || 'normal')} ${overdue ? 'overdue' : ''} ${note.Completed ? 'completed' : ''} ${faded}" style="--note-color:${escapeAttr(note.Color || '#ede9fe')}">
-      <div class="note-accent"></div><div class="note-body"><div class="note-top"><span class="urgency-label">${urgencyLabel(note.Urgency)}</span><button class="more-button" data-edit="${escapeAttr(note.ID)}" type="button">•••</button></div>
+    let cardColor = '#ede9fe';
+    if (score >= 9) cardColor = '#fee2e2';
+    else if (score >= 7) cardColor = '#fef3c7';
+    else if (score <= 3) cardColor = '#f1f5f9';
+
+    return `<article class="note-card ${overdue ? 'overdue' : ''} ${note.Completed ? 'completed' : ''} ${faded}" style="--note-color:${cardColor}">
+      <div class="note-accent"></div><div class="note-body"><div class="note-top"><div class="urgency-badges">${getScoreBadge(score)}<span class="urgency-label">主觀 ${note.SubjectiveScore}分</span></div><button class="more-button" data-edit="${escapeAttr(note.ID)}" type="button">•••</button></div>
       <h3>${escapeHtml(note.Title || '未命名待辦')}</h3>${note.Content ? `<p>${escapeHtml(note.Content)}</p>` : ''}<div class="note-meta"><span>${timeLabel}</span>${note.ReminderAt ? `<span>提醒 ${formatTime(note.ReminderAt)}</span>` : ''}</div><div class="note-bottom"><div class="note-tags">${note.tagsArray.map(t => `<span>#${escapeHtml(t)}</span>`).join('')}</div><button class="check-button" data-complete="${escapeAttr(note.ID)}" type="button">${note.Completed ? '已完成' : '完成'}</button></div></div></article>`;
   }
 
   function emptyHtml() { return `<div class="empty-state"><div class="empty-icon">✦</div><h2>還沒有便條紙</h2><p>從 LINE 傳一句話，或按右上角新增第一張便條。</p></div>`; }
-  function urgencyLabel(u) { return u === 'urgent' ? '緊急' : u === 'high' ? '重要' : '一般'; }
   function dateKey(d) { return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
   function formatDateTitle(key) { const [y,m,d] = key.split('-'); return `${m} 月 ${d} 日`; }
   function formatDateTime(d) { return `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`; }
@@ -212,7 +271,8 @@
     document.getElementById('titleInput').value = note?.Title || '';
     document.getElementById('contentInput').value = note?.Content || '';
     document.getElementById('tagsInput').value = note?.Tags || '';
-    document.getElementById('urgencyInput').value = note?.Urgency || 'normal';
+    document.getElementById('subjectiveScoreInput').value = String(note?.SubjectiveScore || 3);
+    document.getElementById('costScoreInput').value = String(note?.CostScore || 1);
     document.getElementById('startAtInput').value = localDateValue(note?.StartAt);
     document.getElementById('dueAtInput').value = localDateValue(note?.DueAt);
     document.getElementById('reminderAtInput').value = localDateValue(note?.ReminderAt);
@@ -231,7 +291,8 @@
       title: document.getElementById('titleInput').value,
       content: document.getElementById('contentInput').value,
       tags: document.getElementById('tagsInput').value.split(',').map(x => x.trim()).filter(Boolean),
-      urgency: document.getElementById('urgencyInput').value,
+      subjectiveScore: document.getElementById('subjectiveScoreInput').value,
+      costScore: document.getElementById('costScoreInput').value,
       startAt: document.getElementById('startAtInput').value,
       dueAt: document.getElementById('dueAtInput').value,
       reminderAt: document.getElementById('reminderAtInput').value
