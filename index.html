@@ -349,13 +349,17 @@ body {
 <body>
   <div class="app-shell">
     <header class="app-header">
-      <div>
-        <p class="eyebrow">PERSONAL COMMAND CENTER</p>
-        <h1>TimeBoard</h1>
-        <p id="welcomeText" class="muted">正在連線至 LINE…</p>
-      </div>
-      <button id="closeButton" class="icon-button" type="button" title="關閉 LIFF">×</button>
-    </header>
+  <div>
+    <p class="eyebrow">PERSONAL COMMAND CENTER</p>
+    <h1>TimeBoard</h1>
+    <p id="welcomeText" class="muted">正在連線至 LINE…</p>
+  </div>
+  <div style="display: flex; gap: 8px; align-items: center;">
+    <!-- 僅在外部瀏覽器顯示的登出按鈕 -->
+    <button id="logoutButton" class="ghost-button hidden" type="button" style="height: 38px; padding: 0 12px; font-size: 12px;">登出</button>
+    <button id="closeButton" class="icon-button" type="button" title="關閉視窗">×</button>
+  </div>
+</header>
 
     <main>
       <section class="summary-grid" aria-label="摘要">
