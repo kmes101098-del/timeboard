@@ -47,25 +47,25 @@
       <div class="modal-head"><h2 id="modalTitle">新增便條紙</h2><button id="cancelButton" class="icon-button" type="button">×</button></div>
       <form id="noteForm">
         <input id="noteId" type="hidden">
-        <label>標題<input id="titleInput" required maxlength="200" placeholder="例如：完成季度報告"></label>
+        <label>標題<input id="titleInput" required maxlength="200" placeholder="例如：畢業旅行"></label>
         <label>內容<textarea id="contentInput" rows="3" placeholder="補充說明（選填）"></textarea></label>
-        <div class="form-row"><label>標籤<input id="tagsInput" placeholder="工作, 重要"></label><label>急迫度<select id="urgencyInput"><option value="normal">一般</option><option value="high">重要</option><option value="urgent">緊急</option></select></label></div>
-        <div class="form-row"><label>截止日期<input id="dueAtInput" type="datetime-local"></label><label>提醒時間<input id="reminderAtInput" type="datetime-local"></label></div>
-        <p class="form-hint">也可以直接在 LINE 傳送：<strong>買牛奶 明天 18:00 #生活</strong></p>
+        <div class="form-row"><label>標籤<input id="tagsInput" placeholder="活動, 重要"></label><label>急迫度<select id="urgencyInput"><option value="normal">一般</option><option value="high">重要</option><option value="urgent">緊急</option></select></label></div>
+        <div class="form-row"><label>開始時間 (選填)<input id="startAtInput" type="datetime-local"></label><label>截止時間<input id="dueAtInput" type="datetime-local"></label></div>
+        <label>提醒時間<input id="reminderAtInput" type="datetime-local"></label>
+        <p class="form-hint">也可以直接在 LINE 傳送：<strong>畢業旅行 9/6-9/9 #活動</strong></p>
         <div class="modal-actions"><button id="deleteFromModal" class="danger-button hidden" type="button">刪除</button><span></span><button class="ghost-button" id="cancelButton2" type="button">取消</button><button class="primary-button" type="submit">儲存便條</button></div>
       </form>
     </div>
   </div>
 
 <script>
-// ============ 設定區 ============
+  // ============ 設定區 ============
   const LIFF_ID = '2011127663-SEJS0izr';
   const API_URL = 'https://script.google.com/macros/s/AKfycbxeciIQaOJS6F5RVmVEyYc-FDqtT2EBfFFvQSzRlqdysXm_7iRL4lyrHNALJC6qMkA/exec';
   // ================================
 
   const state = { userId: '', notes: [], tags: [], activeTag: '', search: '', editingId: '' };
 
-  /** 呼叫 Google Apps Script API */
   async function callApi(data) {
     const url = API_URL + '?payload=' + encodeURIComponent(JSON.stringify(data));
     const response = await fetch(url, { method: 'GET' });
@@ -76,9 +76,7 @@
     } catch (e) {
       throw new Error('API 回傳格式錯誤：' + text.substring(0, 200));
     }
-    if (res && res.error) {
-      throw new Error(res.error);
-    }
+    if (res && res.error) throw new Error(res.error);
     return res;
   }
 
@@ -86,16 +84,12 @@
     try {
       if (!LIFF_ID) throw new Error('尚未設定 LIFF_ID');
       await liff.init({ liffId: LIFF_ID });
-      if (!liff.isLoggedIn()) { 
-        liff.login(); 
-        return; 
-      }
+      if (!liff.isLoggedIn()) { liff.login(); return; }
       const profile = await liff.getProfile();
       state.userId = profile.userId;
       document.getElementById('welcomeText').textContent = `嗨，${profile.displayName || 'LINE 使用者'}。把事情放進今天，讓思緒保持清楚。`;
       await refresh();
     } catch (error) { 
-      alert('初始化失敗：' + error.message);
       showStatus(error.message || String(error), true); 
     }
   }
@@ -123,6 +117,7 @@
   function normalizeNote(note) {
     return { 
       ...note, 
+      StartAt: parseSafeDate(note.StartAt),
       DueAt: parseSafeDate(note.DueAt), 
       ReminderAt: parseSafeDate(note.ReminderAt), 
       tagsArray: String(note.Tags || '').split(',').map(x => x.trim()).filter(Boolean) 
@@ -130,26 +125,47 @@
   }
 
   function render() {
-    const query = state.search.toLowerCase();
-    const filtered = state.notes.filter(note => {
-      const haystack = `${note.Title || ''} ${note.Content || ''} ${note.Tags || ''}`.toLowerCase();
-      return (!query || haystack.includes(query)) && (!state.activeTag || note.tagsArray.includes(state.activeTag));
-    });
-    const todayKey = dateKey(new Date());
-    const groups = {};
-    filtered.forEach(note => { 
-      const key = note.DueAt ? dateKey(note.DueAt) : 'undated'; 
-      (groups[key] ||= []).push(note); 
-    });
-    const orderedKeys = Object.keys(groups).sort((a, b) => a === 'undated' ? 1 : b === 'undated' ? -1 : a.localeCompare(b));
-    document.getElementById('notesContainer').innerHTML = orderedKeys.length ? orderedKeys.map(key => groupHtml(key, groups[key], key === todayKey)).join('') : emptyHtml();
-    document.getElementById('todayCount').textContent = state.notes.filter(n => n.DueAt && dateKey(n.DueAt) === todayKey && !n.Completed).length;
-    document.getElementById('openCount').textContent = state.notes.filter(n => !n.Completed).length;
-    document.getElementById('tagCount').textContent = state.tags.length;
-    document.getElementById('tagFilters').innerHTML = [`<button class="tag-chip ${!state.activeTag ? 'selected' : ''}" data-tag="">全部</button>`].concat(state.tags.map(tag => `<button class="tag-chip ${state.activeTag === tag ? 'selected' : ''}" data-tag="${escapeAttr(tag)}">#${escapeHtml(tag)}</button>`)).join('');
-    document.querySelectorAll('[data-tag]').forEach(btn => btn.onclick = () => { state.activeTag = btn.dataset.tag; render(); });
-    document.querySelectorAll('[data-edit]').forEach(btn => btn.onclick = () => openModal(btn.dataset.edit));
-    document.querySelectorAll('[data-complete]').forEach(btn => btn.onclick = () => toggleComplete(btn.dataset.complete));
+    try {
+      const query = (state.search || '').toLowerCase();
+      const filtered = state.notes.filter(note => {
+        const title = note.Title || '';
+        const content = note.Content || '';
+        const tags = note.Tags || '';
+        const haystack = `${title} ${content} ${tags}`.toLowerCase();
+        return (!query || haystack.includes(query)) && (!state.activeTag || (note.tagsArray && note.tagsArray.includes(state.activeTag)));
+      });
+
+      const todayKey = dateKey(new Date());
+      const groups = {};
+      filtered.forEach(note => { 
+        const dateTarget = note.DueAt || note.StartAt;
+        const key = (dateTarget && !isNaN(dateTarget.getTime())) ? dateKey(dateTarget) : 'undated'; 
+        (groups[key] = groups[key] || []).push(note); 
+      });
+
+      const orderedKeys = Object.keys(groups).sort((a, b) => a === 'undated' ? 1 : b === 'undated' ? -1 : a.localeCompare(b));
+      
+      document.getElementById('notesContainer').innerHTML = orderedKeys.length 
+        ? orderedKeys.map(key => groupHtml(key, groups[key], key === todayKey)).join('') 
+        : emptyHtml();
+
+      document.getElementById('todayCount').textContent = state.notes.filter(n => {
+        const isToday = (n.DueAt && dateKey(n.DueAt) === todayKey) || (n.StartAt && dateKey(n.StartAt) === todayKey);
+        return isToday && !n.Completed;
+      }).length;
+      document.getElementById('openCount').textContent = state.notes.filter(n => !n.Completed).length;
+      document.getElementById('tagCount').textContent = state.tags.length;
+      
+      document.getElementById('tagFilters').innerHTML = [`<button class="tag-chip ${!state.activeTag ? 'selected' : ''}" data-tag="">全部</button>`]
+        .concat(state.tags.map(tag => `<button class="tag-chip ${state.activeTag === tag ? 'selected' : ''}" data-tag="${escapeAttr(tag)}">#${escapeHtml(tag)}</button>`)).join('');
+      
+      document.querySelectorAll('[data-tag]').forEach(btn => btn.onclick = () => { state.activeTag = btn.dataset.tag; render(); });
+      document.querySelectorAll('[data-edit]').forEach(btn => btn.onclick = () => openModal(btn.dataset.edit));
+      document.querySelectorAll('[data-complete]').forEach(btn => btn.onclick = () => toggleComplete(btn.dataset.complete));
+    } catch (err) {
+      console.error('Render error:', err);
+      showStatus('畫面繪製失敗：' + err.message, true);
+    }
   }
 
   function groupHtml(key, notes, isToday) {
@@ -157,12 +173,25 @@
     return `<section class="note-group ${isToday ? 'today-group' : ''}"><div class="group-title"><h2>${title}</h2><span>${notes.length} 件</span></div>${notes.map(noteHtml).join('')}</section>`;
   }
 
+  function formatTimeRange(start, due) {
+    if (start && due) {
+      const sStr = `${start.getMonth()+1}/${start.getDate()}`;
+      const dStr = `${due.getMonth()+1}/${due.getDate()}`;
+      return sStr === dStr ? `◷ ${formatDateTime(due)}` : `◷ ${sStr} ~ ${dStr}`;
+    }
+    if (due) return `◷ ${formatDateTime(due)}`;
+    if (start) return `◷ ${formatDateTime(start)} 起`;
+    return '無期限';
+  }
+
   function noteHtml(note) {
     const overdue = note.DueAt && note.DueAt < new Date() && !note.Completed;
     const faded = state.activeTag && !note.tagsArray.includes(state.activeTag) ? 'faded' : '';
+    const timeLabel = formatTimeRange(note.StartAt, note.DueAt);
+
     return `<article class="note-card urgency-${escapeAttr(note.Urgency || 'normal')} ${overdue ? 'overdue' : ''} ${note.Completed ? 'completed' : ''} ${faded}" style="--note-color:${escapeAttr(note.Color || '#ede9fe')}">
       <div class="note-accent"></div><div class="note-body"><div class="note-top"><span class="urgency-label">${urgencyLabel(note.Urgency)}</span><button class="more-button" data-edit="${escapeAttr(note.ID)}" type="button">•••</button></div>
-      <h3>${escapeHtml(note.Title || '未命名待辦')}</h3>${note.Content ? `<p>${escapeHtml(note.Content)}</p>` : ''}<div class="note-meta">${note.DueAt ? `<span>◷ ${formatDateTime(note.DueAt)}</span>` : '<span>無期限</span>'}${note.ReminderAt ? `<span>提醒 ${formatTime(note.ReminderAt)}</span>` : ''}</div><div class="note-bottom"><div class="note-tags">${note.tagsArray.map(t => `<span>#${escapeHtml(t)}</span>`).join('')}</div><button class="check-button" data-complete="${escapeAttr(note.ID)}" type="button">${note.Completed ? '已完成' : '完成'}</button></div></div></article>`;
+      <h3>${escapeHtml(note.Title || '未命名待辦')}</h3>${note.Content ? `<p>${escapeHtml(note.Content)}</p>` : ''}<div class="note-meta"><span>${timeLabel}</span>${note.ReminderAt ? `<span>提醒 ${formatTime(note.ReminderAt)}</span>` : ''}</div><div class="note-bottom"><div class="note-tags">${note.tagsArray.map(t => `<span>#${escapeHtml(t)}</span>`).join('')}</div><button class="check-button" data-complete="${escapeAttr(note.ID)}" type="button">${note.Completed ? '已完成' : '完成'}</button></div></div></article>`;
   }
 
   function emptyHtml() { return `<div class="empty-state"><div class="empty-icon">✦</div><h2>還沒有便條紙</h2><p>從 LINE 傳一句話，或按右上角新增第一張便條。</p></div>`; }
@@ -184,6 +213,7 @@
     document.getElementById('contentInput').value = note?.Content || '';
     document.getElementById('tagsInput').value = note?.Tags || '';
     document.getElementById('urgencyInput').value = note?.Urgency || 'normal';
+    document.getElementById('startAtInput').value = localDateValue(note?.StartAt);
     document.getElementById('dueAtInput').value = localDateValue(note?.DueAt);
     document.getElementById('reminderAtInput').value = localDateValue(note?.ReminderAt);
     document.getElementById('deleteFromModal').classList.toggle('hidden', !note);
@@ -193,10 +223,7 @@
 
   async function submitForm(event) {
     event.preventDefault();
-    if (!state.userId) {
-      alert('未取得 LINE UserId，請確認是否透過 LINE 開啟');
-      return;
-    }
+    if (!state.userId) { alert('未取得 LINE UserId'); return; }
     const payload = {
       action: 'saveNote',
       userId: state.userId,
@@ -205,6 +232,7 @@
       content: document.getElementById('contentInput').value,
       tags: document.getElementById('tagsInput').value.split(',').map(x => x.trim()).filter(Boolean),
       urgency: document.getElementById('urgencyInput').value,
+      startAt: document.getElementById('startAtInput').value,
       dueAt: document.getElementById('dueAtInput').value,
       reminderAt: document.getElementById('reminderAtInput').value
     };
