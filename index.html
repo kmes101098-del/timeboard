@@ -8,7 +8,20 @@
   <style>
 :root{--ink:#172033;--muted:#718096;--line:#e8eaf2;--purple:#6657e8;--purple-dark:#4c3ed0;--surface:#fff;--bg:#f6f7fb;--shadow:0 14px 40px rgba(42,35,95,.08)}
 *{box-sizing:border-box}body{margin:0;background:linear-gradient(155deg,#f4f2ff 0%,#f9fbff 43%,#f8f5ed 100%);color:var(--ink);font-family:Inter,-apple-system,BlinkMacSystemFont,"Noto Sans TC","Segoe UI",sans-serif;min-height:100vh}.app-shell{max-width:780px;margin:auto;padding:22px 16px 60px}.app-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:26px}.eyebrow{font-size:10px;letter-spacing:2px;color:var(--purple);font-weight:800;margin:2px 0 6px}.app-header h1{font-size:34px;line-height:1;margin:0;letter-spacing:-1.5px}.muted{color:var(--muted);font-size:13px;margin:9px 0 0}.icon-button,.more-button{border:0;background:rgba(255,255,255,.8);width:38px;height:38px;border-radius:14px;color:var(--muted);font-size:22px;cursor:pointer}.icon-button:hover,.more-button:hover{background:#fff;color:var(--purple)}
-.summary-grid{display:grid;grid-template-columns:1.35fr 1fr 1fr;gap:10px;margin-bottom:20px}.summary-card{background:rgba(255,255,255,.73);border:1px solid rgba(255,255,255,.9);border-radius:20px;padding:15px;box-shadow:var(--shadow)}.summary-card.primary{background:linear-gradient(135deg,#695be8,#8c80f4);color:#fff}.summary-card span{font-size:11px;display:block;opacity:.8}.summary-card strong{display:block;font-size:26px;margin-top:5px}.toolbar{display:flex;gap:10px;align-items:center;margin-bottom:13px}.search-wrap{height:46px;background:#fff;border:1px solid var(--line);border-radius:15px;display:flex;align-items:center;padding:0 13px;flex:1;box-shadow:0 4px 14px rgba(42,35,95,.04)}.search-wrap span{font-size:24px;color:#9aa2b3;margin-right:7px}.search-wrap input{border:0;outline:0;width:100%;font-size:14px;background:transparent;color:var(--ink)}button{font-family:inherit}.primary-button,.danger-button,.ghost-button{border:0;border-radius:14px;padding:0 16px;height:44px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap}.primary-button{background:linear-gradient(135deg,var(--purple),#8a7df6);color:#fff;box-shadow:0 7px 17px rgba(102,87,232,.24)}.primary-button:hover{background:var(--purple-dark)}.ghost-button{background:#f2f3f8;color:var(--ink)}.danger-button{background:#fee2e2;color:#b42318}.tag-filters{display:flex;gap:7px;overflow-x:auto;padding:2px 1px 12px;scrollbar-width:none}.tag-filters::-webkit-scrollbar{display:none}.tag-chip{border:1px solid #dddff0;background:rgba(255,255,255,.68);color:#697086;border-radius:999px;padding:7px 12px;font-size:12px;cursor:pointer;white-space:nowrap}.tag-chip.selected{background:#e8e5ff;border-color:#bdb4ff;color:#5041d1;font-weight:700}.status{height:20px;font-size:12px;color:#7c8496;margin:0 2px 4px}.status.error{color:#c43f51}
+.summary-grid{display:grid;grid-template-columns:1.35fr 1fr 1fr;gap:10px;margin-bottom:20px}.summary-card{background:rgba(255,255,255,.73);border:1px solid rgba(255,255,255,.9);border-radius:20px;padding:15px;box-shadow:var(--shadow)}.summary-card.primary{background:linear-gradient(135deg,#695be8,#8c80f4);color:#fff}.summary-card span{font-size:11px;display:block;opacity:.8}.summary-card strong{display:block;font-size:26px;margin-top:5px}.toolbar{display:flex;gap:10px;align-items:center;margin-bottom:13px}.search-wrap{height:46px;background:#fff;border:1px solid var(--line);border-radius:15px;display:flex;align-items:center;padding:0 13px;flex:1;box-shadow:0 4px 14px rgba(42,35,95,.04)}.search-wrap span{font-size:24px;color:#9aa2b3;margin-right:7px}.search-wrap input{border:0;outline:0;width:100%;font-size:14px;background:transparent;color:var(--ink)}button{font-family:inherit}.primary-button,.danger-button,.ghost-button{border:0;border-radius:14px;padding:0 16px;height:44px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap}.primary-button{background:linear-gradient(135deg,var(--purple),#8a7df6);color:#fff;box-shadow:0 7px 17px rgba(102,87,232,.24)}.primary-button:hover{background:var(--purple-dark)}.ghost-button{background:#f2f3f8;color:var(--ink)}.danger-button{background:#fee2e2;color:#b42318}
+
+/* 標籤與緊急便條列並排佈局 */
+.filter-bar-row{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:6px;overflow-x:auto;scrollbar-width:none}.filter-bar-row::-webkit-scrollbar{display:none}
+.tag-filters{display:flex;gap:7px;align-items:center;flex-shrink:0}
+.tag-chip{border:1px solid #dddff0;background:rgba(255,255,255,.68);color:#697086;border-radius:999px;padding:7px 12px;font-size:12px;cursor:pointer;white-space:nowrap}.tag-chip.selected{background:#e8e5ff;border-color:#bdb4ff;color:#5041d1;font-weight:700}
+
+/* 緊急焦點便條容器 */
+.urgent-chips-container{display:flex;gap:6px;align-items:center;margin-left:auto;flex-shrink:0}
+.urgent-focus-chip{display:inline-flex;align-items:center;gap:5px;background:#fee4e2;border:1px solid #fecdca;color:#b42318;padding:5px 11px;border-radius:999px;font-size:12px;font-weight:700;cursor:pointer;box-shadow:0 2px 8px rgba(180,35,24,.08);transition:.2s transform, .2s background;white-space:nowrap}
+.urgent-focus-chip:hover{transform:translateY(-1px);background:#fecdca}
+.urgent-focus-chip .score-tag{background:#b42318;color:#fff;font-size:10px;padding:1px 5px;border-radius:6px}
+
+.status{height:20px;font-size:12px;color:#7c8496;margin:0 2px 4px}.status.error{color:#c43f51}
 .note-group{margin:18px 0 25px}.group-title{display:flex;align-items:center;justify-content:space-between;margin:0 4px 9px}.group-title h2{font-size:15px;margin:0;letter-spacing:-.2px}.group-title span{font-size:11px;color:#9299a9}.today-group .group-title h2{color:var(--purple)}.note-card{display:flex;position:relative;background:var(--surface);border-radius:20px;margin:10px 0;overflow:hidden;box-shadow:var(--shadow);transition:.22s transform,.22s opacity,.22s filter}.note-card:hover{transform:translateY(-2px)}.note-accent{width:7px;background:var(--note-color);flex:none}.note-body{padding:15px 16px 14px;flex:1;min-width:0}.note-top{display:flex;justify-content:space-between;align-items:center;gap:8px}.urgency-badges{display:flex;gap:6px;align-items:center}.urgency-label{font-size:10px;padding:4px 8px;border-radius:999px;background:var(--note-color);color:#555b70;font-weight:800}.score-badge{font-size:11px;font-weight:800;padding:3px 7px;border-radius:8px;display:inline-flex;align-items:center;gap:3px}.score-critical{background:#fee2e2;color:#b42318;border:1px solid #fecdca}.score-high{background:#fef3c7;color:#b54708;border:1px solid #fedf89}.score-normal{background:#e0f2fe;color:#026aa2;border:1px solid #b9e6fe}.score-low{background:#f1f5f9;color:#475467;border:1px solid #e2e8f0}.more-button{width:30px;height:25px;background:transparent;font-size:15px;letter-spacing:1px}.note-card h3{font-size:16px;margin:9px 0 5px;line-height:1.35}.note-card p{font-size:13px;line-height:1.5;color:#6b7285;margin:0 0 10px;white-space:pre-wrap;word-break:break-word}.note-meta{display:flex;flex-wrap:wrap;gap:12px;color:#8b93a5;font-size:11px}.note-bottom{display:flex;justify-content:space-between;align-items:center;margin-top:14px;gap:8px}.note-tags{display:flex;gap:5px;flex-wrap:wrap;color:#7064e1;font-size:11px}.check-button{border:1px solid #dddff0;background:#fff;border-radius:999px;color:#6255d9;font-size:11px;padding:6px 10px;cursor:pointer}.completed{opacity:.6}.completed h3{text-decoration:line-through}.overdue{animation:overduePulse 2.2s ease-in-out infinite;transform-origin:center}.overdue .note-meta{color:#c34e5b}.faded{opacity:.27;filter:saturate(.5)}@keyframes overduePulse{0%,100%{transform:scale(.99)}50%{transform:scale(.975)}}.empty-state{text-align:center;padding:60px 20px;color:#8b93a5}.empty-icon{width:68px;height:68px;display:grid;place-items:center;margin:auto;border-radius:24px;background:#e8e5ff;color:var(--purple);font-size:30px}.empty-state h2{font-size:17px;color:var(--ink);margin:17px 0 6px}.empty-state p{font-size:13px;margin:0}
 .modal-backdrop{position:fixed;inset:0;background:rgba(22,25,49,.38);backdrop-filter:blur(5px);display:flex;align-items:flex-end;justify-content:center;padding:12px;z-index:20}.modal-backdrop.hidden,.hidden{display:none}.modal-card{background:#fff;border-radius:26px 26px 18px 18px;width:min(100%,620px);padding:20px 18px 17px;box-shadow:0 24px 70px rgba(22,25,49,.25);max-height:94vh;overflow:auto}.modal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}.modal-head h2{font-size:19px;margin:0}.modal-head .icon-button{background:#f2f3f8}.modal-card label{display:block;font-size:12px;font-weight:700;color:#586174;margin:12px 0}.modal-card input,.modal-card textarea,.modal-card select{display:block;width:100%;margin-top:6px;border:1px solid var(--line);border-radius:12px;padding:11px 12px;font:inherit;font-size:14px;color:var(--ink);outline:none;background:#fbfcff}.modal-card input:focus,.modal-card textarea:focus,.modal-card select:focus{border-color:#a49aff;box-shadow:0 0 0 3px #eceaff}.form-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}.form-hint{font-size:11px;color:#8b93a5;background:#f8f7ff;border-radius:12px;padding:10px 12px}.form-hint strong{color:#5b4dd5}.modal-actions{display:grid;grid-template-columns:auto 1fr auto auto;gap:8px;align-items:center;margin-top:17px}
 @media(max-width:430px){.app-shell{padding:18px 12px 50px}.app-header h1{font-size:30px}.summary-card{padding:13px 11px}.summary-card strong{font-size:23px}.toolbar{align-items:stretch}.primary-button{padding:0 12px}.form-row{grid-template-columns:1fr}.modal-backdrop{padding:0}.modal-card{border-radius:25px 25px 0 0;padding-bottom:calc(17px + env(safe-area-inset-bottom))}}
@@ -36,7 +49,13 @@
         <div class="search-wrap"><span>⌕</span><input id="searchInput" type="search" placeholder="搜尋標題、內容或標籤…"></div>
         <button id="addButton" class="primary-button" type="button">＋ 新增</button>
       </section>
-      <div id="tagFilters" class="tag-filters"></div>
+
+      <!-- 標籤與最緊急便條並列列 -->
+      <div class="filter-bar-row">
+        <div id="tagFilters" class="tag-filters"></div>
+        <div id="urgentChipsContainer" class="urgent-chips-container"></div>
+      </div>
+
       <div id="status" class="status" role="status"></div>
       <section id="notesContainer" class="notes-container"></section>
     </main>
@@ -141,13 +160,20 @@
   function normalizeNote(note) {
     const s = Number(note.SubjectiveScore) || (note.Urgency === 'urgent' ? 5 : (note.Urgency === 'high' ? 4 : 3));
     const c = Number(note.CostScore) || 1;
+    const due = parseSafeDate(note.DueAt);
+    const start = parseSafeDate(note.StartAt);
+    const reminder = parseSafeDate(note.ReminderAt);
+    const t = calculateT(due);
+    const totalScore = calculateTotalScore(s, t, c);
+
     return { 
       ...note, 
       SubjectiveScore: s,
       CostScore: c,
-      StartAt: parseSafeDate(note.StartAt),
-      DueAt: parseSafeDate(note.DueAt), 
-      ReminderAt: parseSafeDate(note.ReminderAt), 
+      CalculatedScore: totalScore,
+      StartAt: start,
+      DueAt: due, 
+      ReminderAt: reminder, 
       tagsArray: String(note.Tags || '').split(',').map(x => x.trim()).filter(Boolean) 
     };
   }
@@ -209,8 +235,12 @@
       document.getElementById('openCount').textContent = state.notes.filter(n => !n.Completed).length;
       document.getElementById('tagCount').textContent = state.tags.length;
       
+      // 標籤列渲染
       document.getElementById('tagFilters').innerHTML = [`<button class="tag-chip ${!state.activeTag ? 'selected' : ''}" data-tag="">全部</button>`]
         .concat(state.tags.map(tag => `<button class="tag-chip ${state.activeTag === tag ? 'selected' : ''}" data-tag="${escapeAttr(tag)}">#${escapeHtml(tag)}</button>`)).join('');
+
+      // 最緊急便條膠囊渲染（在未完成便條中，找出計算分數最高且 >= 7 分的便條）
+      renderUrgentFocusChips();
       
       document.querySelectorAll('[data-tag]').forEach(btn => btn.onclick = () => { state.activeTag = btn.dataset.tag; render(); });
       document.querySelectorAll('[data-edit]').forEach(btn => btn.onclick = () => openModal(btn.dataset.edit));
@@ -219,6 +249,34 @@
       console.error('Render error:', err);
       showStatus('畫面繪製失敗：' + err.message, true);
     }
+  }
+
+  /** 渲染最緊急便條膠囊（支援多筆同為最高分者） */
+  function renderUrgentFocusChips() {
+    const urgentContainer = document.getElementById('urgentChipsContainer');
+    const uncompletedNotes = state.notes.filter(n => !n.Completed);
+    if (!uncompletedNotes.length) {
+      urgentContainer.innerHTML = '';
+      return;
+    }
+
+    // 找出未完成清單中的最高分
+    const maxScore = Math.max(...uncompletedNotes.map(n => n.CalculatedScore || 0));
+    
+    // 只顯示最高分者（且最高分至少需 >= 6 分才視為緊急警示）
+    if (maxScore < 6) {
+      urgentContainer.innerHTML = '';
+      return;
+    }
+
+    const mostUrgentNotes = uncompletedNotes.filter(n => n.CalculatedScore === maxScore);
+
+    urgentContainer.innerHTML = mostUrgentNotes.map(note => `
+      <button class="urgent-focus-chip" data-edit="${escapeAttr(note.ID)}" type="button" title="最緊急待辦 (點擊編輯)">
+        <span class="score-tag">${note.CalculatedScore}分</span>
+        <span>🔥 ${escapeHtml(note.Title || '未命名')}</span>
+      </button>
+    `).join('');
   }
 
   function groupHtml(key, notes, isToday) {
@@ -238,8 +296,7 @@
   }
 
   function noteHtml(note) {
-    const t = calculateT(note.DueAt);
-    const score = calculateTotalScore(note.SubjectiveScore, t, note.CostScore);
+    const score = note.CalculatedScore;
     const overdue = note.DueAt && note.DueAt < new Date() && !note.Completed;
     const faded = state.activeTag && !note.tagsArray.includes(state.activeTag) ? 'faded' : '';
     const timeLabel = formatTimeRange(note.StartAt, note.DueAt);
