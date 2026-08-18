@@ -93,7 +93,6 @@ body {
 .ghost-button { background: #f1f5f9; color: var(--ink); }
 .danger-button { background: #fee2e2; color: #ef4444; }
 
-/* 標籤列與緊急膠囊並排 */
 .filter-bar-row {
   display: flex;
   justify-content: space-between;
@@ -124,28 +123,28 @@ body {
   font-weight: 800;
 }
 
-/* 最緊急便條膠囊 */
 .urgent-chips-container { display: flex; gap: 6px; align-items: center; margin-left: auto; flex-shrink: 0; }
 .urgent-focus-chip {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  background: linear-gradient(135deg, #ff3b30, #e11d48);
+  background: linear-gradient(135deg, #ff1744, #d50000);
   color: #ffffff;
-  padding: 6px 12px;
+  padding: 6px 14px;
   border-radius: 999px;
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 900;
   cursor: pointer;
-  box-shadow: 0 4px 14px rgba(225, 29, 72, 0.35);
+  box-shadow: 0 4px 16px rgba(213, 0, 0, 0.4);
   border: none;
-  animation: urgentGlow 2s infinite ease-in-out;
+  animation: urgentGlow 1.8s infinite ease-in-out;
   white-space: nowrap;
 }
 .urgent-focus-chip .score-tag {
-  background: rgba(255, 255, 255, 0.25);
-  color: #fff;
-  font-size: 10px;
+  background: #ffffff;
+  color: #d50000;
+  font-size: 11px;
+  font-weight: 900;
   padding: 1px 6px;
   border-radius: 6px;
 }
@@ -159,107 +158,118 @@ body {
 .group-title span { font-size: 11px; color: #94a3b8; }
 .today-group .group-title h2 { color: var(--purple); font-weight: 800; }
 
-/* 鮮豔階梯卡片體系 */
+/* ================= 鮮豔飽和卡片樣式 ================= */
 .note-card {
   display: flex;
   position: relative;
-  border-radius: 20px;
-  margin: 11px 0;
+  border-radius: 22px;
+  margin: 14px 0;
   overflow: hidden;
   box-shadow: var(--shadow);
   transition: .22s transform, .22s box-shadow;
-  border: 1.5px solid transparent;
+  border: 2px solid transparent;
 }
 .note-card:hover { transform: translateY(-2px); }
-.note-accent { width: 9px; flex: none; background: var(--accent-gradient); }
-.note-body { padding: 15px 16px 14px; flex: 1; min-width: 0; background: var(--card-bg); }
+.note-accent { width: 12px; flex: none; background: var(--accent-color); }
+.note-body { padding: 16px 18px; flex: 1; min-width: 0; background: var(--card-bg); }
 
-/* 9~10 分 (極致緊急 - 鮮紅漸層 & 呼吸燈) */
+/* 9~10 分 (極致緊急：強烈鮮紅底色 + 紅色微光) */
 .card-tier-critical {
-  --accent-gradient: linear-gradient(180deg, #ff3b30, #e11d48);
-  --card-bg: #fff5f5;
-  border-color: #fecdd3;
-  box-shadow: 0 6px 20px rgba(225, 29, 72, 0.12);
-  animation: criticalPulse 2.8s infinite ease-in-out;
+  --accent-color: #d50000;
+  --card-bg: linear-gradient(135deg, #ffebee 0%, #ffdada 100%);
+  border-color: #ff8a80;
+  box-shadow: 0 8px 24px rgba(213, 0, 0, 0.22);
+  animation: criticalPulse 2.2s infinite ease-in-out;
 }
-/* 7~8 分 (高度重要 - 鮮豔亮橘) */
+.card-tier-critical h3 { color: #900000; }
+.card-tier-critical .note-meta { color: #b71c1c; font-weight: 600; }
+
+/* 7~8 分 (高度重要：鮮豔陽光橘底色) */
 .card-tier-high {
-  --accent-gradient: linear-gradient(180deg, #ff9500, #ea580c);
-  --card-bg: #fffbeb;
-  border-color: #fde68a;
-  box-shadow: 0 6px 18px rgba(234, 88, 12, 0.08);
+  --accent-color: #ff6d00;
+  --card-bg: linear-gradient(135deg, #fff3e0 0%, #ffe0b2 100%);
+  border-color: #ffb74d;
+  box-shadow: 0 6px 20px rgba(255, 109, 0, 0.18);
 }
-/* 4~6 分 (一般待辦 - 柔和紫藍) */
+.card-tier-high h3 { color: #b24700; }
+.card-tier-high .note-meta { color: #d84315; font-weight: 600; }
+
+/* 4~6 分 (一般待辦：清爽天空藍底色) */
 .card-tier-normal {
-  --accent-gradient: linear-gradient(180deg, #818cf8, #6366f1);
-  --card-bg: #ffffff;
-  border-color: #e2e8f0;
+  --accent-color: #2979ff;
+  --card-bg: linear-gradient(135deg, #e3f2fd 0%, #bbdefb 100%);
+  border-color: #90caf9;
+  box-shadow: 0 5px 16px rgba(41, 121, 255, 0.12);
 }
-/* 1~3 分 (低優先 - 質感淺灰) */
+.card-tier-normal h3 { color: #0d47a1; }
+.card-tier-normal .note-meta { color: #1565c0; }
+
+/* 1~3 分 (低優先：柔和薄荷青灰底色) */
 .card-tier-low {
-  --accent-gradient: linear-gradient(180deg, #cbd5e1, #94a3b8);
+  --accent-color: #78909c;
   --card-bg: #f8fafc;
-  border-color: #e2e8f0;
-  opacity: 0.88;
+  border-color: #cfd8dc;
+  opacity: 0.92;
 }
 
 @keyframes criticalPulse {
-  0%, 100% { box-shadow: 0 6px 20px rgba(225, 29, 72, 0.12); }
-  50% { box-shadow: 0 8px 26px rgba(225, 29, 72, 0.28); }
+  0%, 100% { box-shadow: 0 8px 24px rgba(213, 0, 0, 0.22); transform: scale(1); }
+  50% { box-shadow: 0 10px 32px rgba(213, 0, 0, 0.45); transform: scale(1.006); }
 }
 @keyframes urgentGlow {
   0%, 100% { transform: scale(1); filter: brightness(1); }
-  50% { transform: scale(1.02); filter: brightness(1.12); }
+  50% { transform: scale(1.03); filter: brightness(1.15); }
 }
 
 .note-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .urgency-badges { display: flex; gap: 6px; align-items: center; }
 
-/* 鮮豔分數徽章 */
+/* 鮮豔分數膠囊 */
 .score-badge {
   font-size: 11px;
   font-weight: 900;
-  padding: 4px 8px;
-  border-radius: 8px;
+  padding: 4px 9px;
+  border-radius: 10px;
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: 4px;
 }
-.score-critical { background: #ff3b30; color: #fff; box-shadow: 0 2px 8px rgba(255, 59, 48, 0.35); }
-.score-high { background: #ff9500; color: #fff; box-shadow: 0 2px 8px rgba(255, 149, 0, 0.3); }
-.score-normal { background: #e0e7ff; color: #4338ca; }
-.score-low { background: #e2e8f0; color: #475569; }
+.score-critical { background: #d50000; color: #fff; box-shadow: 0 2px 8px rgba(213, 0, 0, 0.45); }
+.score-high { background: #ff6d00; color: #fff; box-shadow: 0 2px 8px rgba(255, 109, 0, 0.4); }
+.score-normal { background: #2979ff; color: #fff; box-shadow: 0 2px 8px rgba(41, 121, 255, 0.35); }
+.score-low { background: #78909c; color: #fff; }
 
 .urgency-label {
   font-size: 10px;
   padding: 4px 8px;
   border-radius: 999px;
-  background: rgba(15, 23, 42, 0.05);
-  color: #475569;
-  font-weight: 700;
+  background: rgba(0, 0, 0, 0.08);
+  color: #1e293b;
+  font-weight: 800;
 }
 
-.more-button { width: 30px; height: 25px; background: transparent; font-size: 15px; letter-spacing: 1px; }
-.note-card h3 { font-size: 16px; margin: 9px 0 5px; line-height: 1.35; font-weight: 700; }
-.note-card p { font-size: 13px; line-height: 1.5; color: #64748b; margin: 0 0 10px; white-space: pre-wrap; word-break: break-word; }
-.note-meta { display: flex; flex-wrap: wrap; gap: 12px; color: #64748b; font-size: 11px; font-weight: 500; }
+.more-button { width: 30px; height: 25px; background: rgba(255,255,255,0.7); font-size: 15px; letter-spacing: 1px; border-radius: 8px; }
+.note-card h3 { font-size: 17px; margin: 10px 0 6px; line-height: 1.35; font-weight: 800; }
+.note-card p { font-size: 13px; line-height: 1.5; color: #475569; margin: 0 0 10px; white-space: pre-wrap; word-break: break-word; }
+.note-meta { display: flex; flex-wrap: wrap; gap: 12px; font-size: 11px; }
 .note-bottom { display: flex; justify-content: space-between; align-items: center; margin-top: 14px; gap: 8px; }
-.note-tags { display: flex; gap: 5px; flex-wrap: wrap; color: #6366f1; font-size: 11px; font-weight: 700; }
+.note-tags { display: flex; gap: 6px; flex-wrap: wrap; font-size: 11px; font-weight: 800; color: #4f46e5; }
 .check-button {
-  border: 1px solid #cbd5e1;
-  background: #fff;
+  border: 1.5px solid rgba(0, 0, 0, 0.12);
+  background: #ffffff;
   border-radius: 999px;
-  color: #4f46e5;
+  color: #1e293b;
   font-size: 11px;
-  font-weight: 700;
-  padding: 6px 11px;
+  font-weight: 800;
+  padding: 6px 12px;
   cursor: pointer;
-  box-shadow: 0 2px 5px rgba(0,0,0,0.03);
+  box-shadow: 0 2px 6px rgba(0,0,0,0.06);
 }
+.check-button:hover { background: #f8fafc; }
 
-.completed { opacity: .5; }
+.completed { opacity: .45; filter: grayscale(0.6); }
 .completed h3 { text-decoration: line-through; }
-.overdue .note-meta { color: #e11d48; font-weight: 700; }
+.overdue .note-meta { color: #d50000 !important; font-weight: 800; }
 .faded { opacity: .25; filter: saturate(.3); }
 
 .empty-state { text-align: center; padding: 60px 20px; color: #94a3b8; }
@@ -359,7 +369,6 @@ body {
         <button id="addButton" class="primary-button" type="button">＋ 新增</button>
       </section>
 
-      <!-- 標籤與最緊急便條並列列 -->
       <div class="filter-bar-row">
         <div id="tagFilters" class="tag-filters"></div>
         <div id="urgentChipsContainer" class="urgent-chips-container"></div>
@@ -487,18 +496,16 @@ body {
     };
   }
 
-  /** 動態計算時間急迫度 T (1~5) */
   function calculateT(dueAt) {
     if (!dueAt || isNaN(dueAt.getTime())) return 1;
     const diffHours = (dueAt.getTime() - Date.now()) / (1000 * 60 * 60);
-    if (diffHours <= 24) return 5; // 逾期或 24 小時內
-    if (diffHours <= 72) return 4; // 1~3 天
-    if (diffHours <= 168) return 3; // 3~7 天
-    if (diffHours <= 504) return 2; // 1~3 週 (21 天)
-    return 1; // 超過 3 週
+    if (diffHours <= 24) return 5;
+    if (diffHours <= 72) return 4;
+    if (diffHours <= 168) return 3;
+    if (diffHours <= 504) return 2;
+    return 1;
   }
 
-  /** 綜合評估分數公式：Score (1~10) */
   function calculateTotalScore(s, t, c) {
     const b = 0.4 * s + 0.5 * t + 0.1 * c;
     const score = Math.round(1 + ((b - 1) / 4) * 9);
