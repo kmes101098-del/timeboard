@@ -191,7 +191,7 @@ ${PLAN_RULES}`;
     const notesPanel = `<section class="panel"><div class="panel-head"><h2>今日便條</h2><span>${notes.filter(n => !n.Completed).length} 件未完成</span></div>
       ${noteRows || '<p class="hint">今天沒有到期的便條。</p>'}</section>`;
 
-    $('view-today').innerHTML = (data ? levelPanel() + statsPanel() + resetPanel() + habitsPanel() : '') + notesPanel;
+    $('view-today').innerHTML = (data ? levelPanel() + todayMain() : '') + notesPanel;
   }
 
   /** Life Reset 從第 N 級升級需要 N × 100 XP；一般計畫每級固定 100 XP */
@@ -208,6 +208,13 @@ ${PLAN_RULES}`;
 
   const shortDate = key => `${Number(key.slice(5, 7))}/${Number(key.slice(8))}`;
 
+  /** 每日任務與能力狀態左右並排（3:1）；能力狀態還沒設定或正在填寫時，需要完整寬度 */
+  function todayMain() {
+    const tasks = resetPanel() + penaltyPanel() + habitsPanel();
+    if (!data.stats?.ready || statForm) return statsPanel() + tasks;
+    return `<div class="today-main"><div>${tasks}</div>${statsPanel()}</div>`;
+  }
+
   function resetPanel() {
     const r = data.reset;
     if (!r || r.day > data.planDays) return '';
@@ -218,19 +225,24 @@ ${PLAN_RULES}`;
         <span class="row-main">${t.icon} ${escapeHtml(t.name)}${difficultyBadge(t.xp)}<small>${escapeHtml(t.target)}${t.stats?.length ? `<br>提升：${t.stats.map(x => STAT_NAMES[x]).join('、')}` : ''}</small></span>
         <span class="row-side">+${t.xp} XP</span>
       </button>`).join('');
-    const penalties = r.penalties.slice().reverse().map(p => `
-      <div class="row"><span class="row-main">${shortDate(p.date)} 漏做任務<small>已扣 ${-p.amount} XP</small></span>
-        <button class="text-button" type="button" data-makeup="${p.date}">補救</button>
-        ${r.shieldsLeft ? `<button class="text-button" type="button" data-shield="${p.date}">免戰</button>` : ''}</div>`).join('');
     const shield = !r.active ? '' : r.shieldToday
       ? '<button class="ghost-button wide" type="button" data-shield-off>今天已免戰，點此取消</button>'
       : `<button class="ghost-button wide" type="button" data-shield="${data.today}" ${r.shieldsLeft ? '' : 'disabled'}>今天免戰（剩 ${r.shieldsLeft} 次）</button>`;
     return `<section class="panel"><div class="panel-head"><h2>${r.active ? '今日任務' : '任務預告'}｜Day ${Math.max(1, r.day)}（${shortDate(r.date)}）</h2><span>${doneCount} / ${r.tasks.length}</span></div>
       ${r.plan ? `<p class="milestone"><b>${escapeHtml(r.plan.name)}</b>本週里程碑：${escapeHtml(r.plan.milestones[r.week - 1])}</p>` : ''}
       <p class="hint">${escapeHtml(r.stage)}階段・第 ${r.week} 週<br>${r.tasks.length ? `完成 ${r.threshold} 項即達標，全部完成再加 ${r.bonus} XP。` : '今天沒有排定的任務，好好休息。'}</p>
-      ${rows}${shield}</section>
-      ${penalties ? `<section class="panel"><div class="panel-head"><h2>待補救</h2></div>
-        <p class="hint">多做 1 個番茄鐘或 30 下深蹲，再按「補救」，就能取消扣分。生病或受傷請用「免戰」。</p>${penalties}</section>` : ''}`;
+      ${rows}${shield}</section>`;
+  }
+
+  function penaltyPanel() {
+    const r = data.reset;
+    if (!r || r.day > data.planDays || !r.penalties.length) return '';
+    const rows = r.penalties.slice().reverse().map(p => `
+      <div class="row"><span class="row-main">${shortDate(p.date)} 漏做任務<small>已扣 ${-p.amount} XP</small></span>
+        <button class="text-button" type="button" data-makeup="${p.date}">補救</button>
+        ${r.shieldsLeft ? `<button class="text-button" type="button" data-shield="${p.date}">免戰</button>` : ''}</div>`).join('');
+    return `<section class="panel"><div class="panel-head"><h2>待補救</h2></div>
+      <p class="hint">多做 1 個番茄鐘或 30 下深蹲，再按「補救」，就能取消扣分。生病或受傷請用「免戰」。</p>${rows}</section>`;
   }
 
   function levelPanel() {
@@ -256,24 +268,24 @@ ${PLAN_RULES}`;
         <p class="hint">填年齡和性別，先以同齡平均估算你的健康與智力；完成任務會成長，太久沒做會下降。</p>
         <button class="primary-button wide" type="button" data-stat-open>建立能力狀態</button></section>`;
     }
-    const warn = x => x.daysLeft > 5 ? '' : `<em>${x.daysLeft ? `再 ${x.daysLeft} 天沒做會下降` : '▼ 太久沒做，下降中'}</em>`;
+    // 欄位只有四分之一寬，文字要短
+    const warn = x => x.daysLeft > 5 ? '' : `<em>${x.daysLeft ? `${x.daysLeft} 天後下降` : '▼ 下降中'}</em>`;
     const card = (icon, name, value, gain, bar, note) => `<div class="stat"><span>${icon} ${name}</span>
-        <strong>${value}${gain > 0 ? `<i>▲${gain}</i>` : ''}</strong>
+        <strong>${value}</strong>${gain > 0 ? `<i class="gain">▲${gain}</i>` : ''}
         ${bar === null ? '' : `<div class="bar" aria-hidden="true"><i style="width:${Math.round(bar * 100)}%"></i></div>`}
         <small>${note}</small></div>`;
     const { vo, push, lang, pro, focus, read } = s;
     const hours = n => n >= 100 ? Math.round(n) : Math.round(n * 10) / 10;
-    const estimated = [vo.measured ? '' : '心肺', push.measured ? '' : '肌力'].filter(Boolean).join('、');
-    return `<section class="panel"><div class="panel-head"><h2>能力狀態</h2><button class="text-button" type="button" data-stat-open>校正</button></div>
-      <h3>💪 健康</h3><div class="stat-grid">
-      ${card('🫀', '心肺 VO₂max', vo.value.toFixed(1), vo.gain, vo.percentile / 100, warn(vo) || `約勝過 ${vo.percentile}% 同齡者`)}
-      ${card('🏋️', '肌力 伏地挺身', `約 ${Math.floor(push.value)} 下`, push.gain, push.progress, warn(push) || `同齡「${push.label}」`)}</div>
-      <h3>🧠 智力</h3><div class="stat-grid">
-      ${card('🗣️', escapeHtml(lang.name), lang.level, lang.gain, lang.progress, warn(lang) || (lang.next ? `離 ${lang.next} 約 ${lang.hoursLeft} 小時` : '已達最高等級'))}
-      ${card('🎓', escapeHtml(pro.name), `${hours(pro.value)} 小時`, pro.gain, Math.min(1, pro.value / pro.target), (pro.value && warn(pro)) || (pro.value >= pro.target ? '已達目標時數' : `目標 ${pro.target} 小時`))}
-      ${card('🎯', '專注', `${hours(focus.value)} 小時`, focus.gain, null, '近 30 天')}
-      ${card('📖', '閱讀', `${Math.round(read.value)} 頁`, read.gain, null, '近 30 天')}</div>
-      <p class="hint">▲ 今天的成長。依一般研究推估，非檢測結果${estimated ? `；${estimated}以同齡平均為起點，有實測成績請按「校正」` : ''}。</p></section>`;
+    return `<section class="panel stats"><h2>能力狀態</h2>
+      <h3>💪 健康</h3>
+      ${card('🫀', '心肺', vo.value.toFixed(1), vo.gain, vo.percentile / 100, warn(vo) || `勝過 ${vo.percentile}%`)}
+      ${card('🏋️', '肌力', `${Math.floor(push.value)} 下`, push.gain, push.progress, warn(push) || push.label)}
+      <h3>🧠 智力</h3>
+      ${card('🗣️', escapeHtml(lang.name), lang.level, lang.gain, lang.progress, warn(lang) || (lang.next ? `離 ${lang.next} ${lang.hoursLeft} 時` : '最高等級'))}
+      ${card('🎓', escapeHtml(pro.name), `${hours(pro.value)} 時`, pro.gain, Math.min(1, pro.value / pro.target), (pro.value && warn(pro)) || (pro.value >= pro.target ? '已達標' : `目標 ${pro.target}`))}
+      ${card('🎯', '專注', `${hours(focus.value)} 時`, focus.gain, null, '近 30 天')}
+      ${card('📖', '閱讀', `${Math.round(read.value)} 頁`, read.gain, null, '近 30 天')}
+      <button class="text-button" type="button" data-stat-open>校正</button></section>`;
   }
 
   function statsFormPanel() {
@@ -299,6 +311,7 @@ ${PLAN_RULES}`;
           ${input('proName', '專業或證照', 'maxlength="12"')}
           ${input('proTarget', '目標時數', number(1, 5000))}
           ${input('proHours', '已累積時數', number(0, 5000))}</div>
+        <p class="hint">心肺是 VO₂max（與同齡者比較），肌力是伏地挺身次數。數值依一般研究推估，非檢測結果。</p>
         <p class="hint">多益約 550 分為 B1、785 分為 B2、945 分為 C1。資料只有你看得到。</p>
         <button class="primary-button wide" type="submit">儲存</button></form></section>`;
   }
