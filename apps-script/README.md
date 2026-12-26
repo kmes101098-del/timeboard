@@ -84,3 +84,68 @@ const tagInfo = n.Tags ? ' #' + String(n.Tags).split(',').join(' #') : '';
 模板在 `plus.js` 的 `PLAN_TEMPLATE`，檢查規則在 `parsePlan`，兩邊要一起修改。計畫名稱、目標、階段與每週里程碑存在 `ResetPlans` 工作表（自動建立），一樣只有本人看得到。
 
 部署時請先更新後端（`Habits.gs`、`Reset.gs`），再更新前端。
+
+## LINE 晨報加入今日任務
+
+晨報會把當天的任務、習慣與便條合併成一則訊息；三者都沒有的使用者不會收到。計畫開始前與 66 天結束後不會有任務。
+
+更新 `Habits.gs` 後，將主程式的 `sendDailyMorningBriefing` 整個換成下面這段。定時觸發條件執行的是編輯器裡的最新版本，存檔後就會生效，不需要重新部署。
+
+```js
+function sendDailyMorningBriefing() {
+  const token = PropertiesService.getScriptProperties().getProperty('LINE_CHANNEL_ACCESS_TOKEN');
+  if (!token) return;
+
+  const sheet = getSheet_();
+  const data = sheet.getDataRange().getValues();
+
+  // 1. 取得所有不重複的使用者 ID（有便條，或用過計畫與習慣）
+  const users = [...new Set(data.slice(1).map(r => r[1]).concat(plusUserIds_()).filter(Boolean))];
+
+  users.forEach(function(userId) {
+    // 取得該使用者今天的所有有效待辦
+    const todayNotes = getNotes_(userId, { todayOnly: true, includeArchived: false })
+      .filter(n => !n.Completed);
+    const tasksText = todayTasksText_(userId);
+
+    // 關鍵：若當日無未完成行程與任務，直接 pass 不發送推播（0 消耗）
+    if (!todayNotes.length && !tasksText) {
+      Logger.log(`使用者 ${userId} 今日無行程，Pass 不推播。`);
+      return;
+    }
+
+    // 2. 彙整今日任務清單
+    const todayStr = Utilities.formatDate(new Date(), "GMT+8", "yyyy/MM/dd");
+    let msg = `🌅 【TimeBoard 晨間行程報】\n🗓️ 日期：${todayStr}`;
+    if (tasksText) msg += `\n\n${tasksText}`;
+    if (todayNotes.length) msg += `\n\n📌 今日待辦共 ${todayNotes.length} 項：\n`;
+
+    todayNotes.forEach((n, idx) => {
+      let timeInfo = '';
+      if (n.DueAt) {
+        timeInfo = ' (' + Utilities.formatDate(new Date(n.DueAt), "GMT+8", "HH:mm") + ' 截止)';
+      }
+      const tagInfo = n.Tags ? ' #' + String(n.Tags).split(',').join(' #') : '';
+      msg += `\n${idx + 1}. ${n.Title}${timeInfo}${tagInfo}`;
+    });
+
+    msg += `\n\n👉 點選下方選單「開啟 TimeBoard」查看詳細資訊！`;
+
+    // 3. 執行主動 Push 推播（當日合併為 1 則訊息）
+    try {
+      UrlFetchApp.fetch("https://api.line.me/v2/bot/message/push", {
+        method: "post",
+        contentType: "application/json",
+        headers: { Authorization: "Bearer " + token },
+        payload: JSON.stringify({
+          to: userId,
+          messages: [{ type: "text", text: msg }]
+        })
+      });
+      Logger.log(`已成功推播晨報給 ${userId}`);
+    } catch (e) {
+      Logger.log(`推播失敗 (${userId}): ` + e.toString());
+    }
+  });
+}
+```

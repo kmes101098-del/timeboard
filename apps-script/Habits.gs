@@ -372,6 +372,42 @@ function plusText_(value, max) {
   return String(value === undefined || value === null ? '' : value).trim().replace(/^[=+']+/, '').slice(0, max);
 }
 
+/* ---------- LINE 晨報（由主程式的 sendDailyMorningBriefing 呼叫） ---------- */
+
+/** 用過計畫或習慣的所有使用者，包含沒有便條的人 */
+function plusUserIds_() {
+  const sheet = plusSheet_('Profiles');
+  const count = sheet.getLastRow() - 1;
+  return count < 1 ? [] : sheet.getRange(2, 1, count, 1).getDisplayValues().map(function (row) { return row[0]; });
+}
+
+/** 這位使用者今天的任務與習慣；沒有時回傳空字串。只讀取，不結算 */
+function todayTasksText_(userId) {
+  try {
+    const today = plusToday_();
+    const profile = plusRows_('Profiles', userId)[0];
+    const reset = profile && getResetData_(profile, resetTasks_(userId), plusRows_('XpEvents', userId), today);
+    const parts = [];
+    if (reset && reset.active && reset.tasks.length) {
+      const lines = ['⚔️ 今日任務｜Day ' + reset.day + ' / ' + PLUS.PLAN_DAYS + '・' + reset.stage + '階段'];
+      if (reset.plan) lines.push('🚩 本週里程碑：' + reset.plan.milestones[reset.week - 1]);
+      reset.tasks.forEach(function (t) {
+        lines.push('\n' + t.icon + ' ' + t.name + '（+' + t.xp + ' XP）\n' + t.target);
+      });
+      lines.push('\n完成 ' + reset.threshold + ' 項即達標，全部完成再加 ' + reset.bonus + ' XP。');
+      parts.push(lines.join('\n'));
+    }
+    const habits = activeHabits_(userId).filter(function (h) { return isScheduled_(h, today); });
+    if (habits.length) {
+      parts.push('🔁 今日習慣\n' + habits.map(function (h) { return h.Icon + ' ' + h.Name; }).join('\n'));
+    }
+    return parts.join('\n\n').slice(0, 3500); // LINE 單則上限 5000 字，保留空間給便條
+  } catch (err) {
+    console.error(err.stack || err); // 任務讀取失敗時，便條晨報仍要照常發送
+    return '';
+  }
+}
+
 /* ---------- 日期（一律 yyyy-MM-dd，台灣時間午夜換日） ---------- */
 
 function plusToday_() { return Utilities.formatDate(new Date(), PLUS.TIME_ZONE, 'yyyy-MM-dd'); }
