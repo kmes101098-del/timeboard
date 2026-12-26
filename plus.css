@@ -90,6 +90,28 @@ button.row { border-width: 1px 0 0; background: none; font: inherit; color: inhe
 .difficulty.normal { background: #dbeafe; color: #1e40af; }
 .difficulty.hard { background: #ffedd5; color: #9a3412; }
 .difficulty.epic { background: #7e22ce; color: #fff; }
+.stat-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 8px 0 14px; }
+.stat-fields label { font-size: 12px; font-weight: 700; color: #475569; min-width: 0; }
+.stat-fields input, .stat-fields select {
+  display: block; width: 100%; height: 44px; margin-top: 4px; border: 1px solid var(--line); border-radius: 12px;
+  padding: 0 12px; font: inherit; font-size: 16px; font-weight: 400; background: #f8fafc; color: var(--ink);
+}
+#view-today h3 { font-size: 13px; margin: 10px 0 6px; }
+.stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.stat { min-width: 0; padding: 10px 12px; border-radius: 12px; background: #f8fafc; font-size: 12px; font-weight: 700; color: #475569; }
+.stat > span, .stat > small { display: block; overflow-wrap: anywhere; }
+.stat > small { font-size: 11px; font-weight: 400; color: var(--muted); }
+.stat strong { display: block; font-size: 17px; line-height: 1.5; color: var(--ink); }
+.stat strong i { margin-left: 6px; font-size: 12px; font-style: normal; color: #15803d; white-space: nowrap; }
+.stat em { font-style: normal; font-weight: 700; color: #b45309; }
+.stat .bar { height: 6px; margin: 3px 0 5px; background: #e2e8f0; }
+.stat .bar i { background: var(--purple-dark); }
+#gainToast {
+  position: fixed; left: 50%; bottom: calc(88px + env(safe-area-inset-bottom)); z-index: 60; width: max-content; max-width: calc(100% - 32px);
+  padding: 12px 18px; border-radius: 16px; background: #14532d; color: #fff; font-size: 14px; font-weight: 700; line-height: 1.6;
+  text-align: center; opacity: 0; pointer-events: none; transform: translate(-50%, 12px); transition: opacity .2s, transform .2s;
+}
+#gainToast.show { opacity: 1; transform: translate(-50%, 0); }
 .milestone { font-size: 13px; line-height: 1.6; margin: 0 0 8px; padding: 10px 12px; border-radius: 12px; background: #f5f3ff; }
 .milestone b { display: block; color: var(--purple-dark); }
 .problems { margin: 14px 0; padding: 12px; border: 1px solid #fecaca; border-radius: 12px; background: #fef2f2; }
@@ -107,6 +129,6 @@ details summary { font-size: 12px; color: var(--muted); min-height: 32px; cursor
 .week div:last-child i { background: var(--purple-dark); }
 .question { font-size: 13px; font-weight: 700; margin: 0; }
 .wide { width: 100%; }
-button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px solid #a5b4fc; outline-offset: 2px; }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid #a5b4fc; outline-offset: 2px; }
 button:disabled { opacity: .5; }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }

@@ -16,6 +16,9 @@ const Plus = (() => {
   const difficultyOf = xp => DIFFICULTIES.findLast(d => xp >= d.xp) || DIFFICULTIES[0];
   const difficultyBadge = xp => `<i class="difficulty ${difficultyOf(xp).css}">${difficultyOf(xp).name}</i>`;
 
+  // 任務會提升的能力；空白代表由後端依文字自動判斷
+  const STAT_NAMES = { vo: '心肺', push: '肌力', lang: '語言', pro: '專業', focus: '專注', read: '閱讀', none: '無' };
+
   // 不用 AI 時的起點，格式與每日任務設定相同
   const TEMPLATES = {
     health: [['💧', '喝水', 10, '喝水 {1200, 1400, 1600, 1800, 2000} ml'], ['🥗', '蔬菜', 10, '吃蔬菜 {1, 1, 2, 2, 3} 份']],
@@ -48,6 +51,7 @@ const Plus = (() => {
 任務：（名稱，12 字以內）
 圖示：（一個表情符號）
 難度：（簡單、普通、困難、史詩 選一個）
+屬性：（心肺、肌力、語言、專業、專注、閱讀、無 選一個）
 星期：（每天，或要做的日子，例如 一三五）
 內容：（當天要做的事，會逐週變動的數字寫成 {n}）
 每週：（第 1 到 10 週的 {n}，共 10 個數字，用逗號分隔；沒有 {n} 就寫 無）
@@ -55,7 +59,9 @@ const Plus = (() => {
 
   const PLAN_RULES = `格式規定：
 - 每個欄位各占一行，欄位名稱、順序都不要更改，也不要新增欄位。括號內是說明，請換成實際內容。
-- 每個任務都要有「任務、圖示、難度、星期、內容、每週」六行；多個任務就重複這六行，任務之間空一行。
+- 每個任務都要有「任務、圖示、難度、屬性、星期、內容、每週」七行；多個任務就重複這七行，任務之間空一行。
+- 「屬性」是這個任務主要提升的能力：跑步、快走等是心肺，肌肉訓練是肌力，外語是語言，證照、課程、寫程式是專業；喝水、早睡、伸展等填無。
+- 「內容」要寫出單位（分鐘、公里、下、秒、頁、題或番茄鐘），才能換算成長。
 - 同一件事在不同日子的做法不同時，請拆成兩個任務。
 - 「每週」只能填數字或時間（例如 23:30），單位寫在「內容」裡。
 
@@ -63,6 +69,7 @@ const Plus = (() => {
 任務：跑走訓練
 圖示：🏃
 難度：困難
+屬性：心肺
 星期：一三五
 內容：跑走交替 {n} 分鐘
 每週：10,12,14,16,18,20,22,24,26,28
@@ -70,6 +77,7 @@ const Plus = (() => {
 任務：伸展
 圖示：🧘
 難度：簡單
+屬性：無
 星期：每天
 內容：伸展 5 分鐘
 每週：無`;
@@ -121,6 +129,8 @@ ${PLAN_RULES}`;
   let busy = false;
   let planner = null; // 規劃中的內容；null 代表沒有在規劃
   let editing = null; // 編輯中的習慣
+  let statForm = null; // 填寫中的能力狀態
+  let gainTimer = 0;
   let editingTask = null; // 編輯中的 Life Reset 任務
 
   function setData(next) { data = next || null; renderAll(); }
@@ -163,6 +173,7 @@ ${PLAN_RULES}`;
 
   /* ---------- 今天 ---------- */
   function renderToday() {
+    keepStatForm();
     const today = data ? data.today : dateKey(new Date());
     // 今天的便條，加上逾期未完成的
     const notes = state.notes.filter(n => {
@@ -180,7 +191,7 @@ ${PLAN_RULES}`;
     const notesPanel = `<section class="panel"><div class="panel-head"><h2>今日便條</h2><span>${notes.filter(n => !n.Completed).length} 件未完成</span></div>
       ${noteRows || '<p class="hint">今天沒有到期的便條。</p>'}</section>`;
 
-    $('view-today').innerHTML = (data ? levelPanel() + resetPanel() + habitsPanel() : '') + notesPanel;
+    $('view-today').innerHTML = (data ? levelPanel() + statsPanel() + resetPanel() + habitsPanel() : '') + notesPanel;
   }
 
   /** Life Reset 從第 N 級升級需要 N × 100 XP；一般計畫每級固定 100 XP */
@@ -204,7 +215,7 @@ ${PLAN_RULES}`;
     const rows = r.tasks.map(t => `
       <button class="row ${t.done ? 'done' : ''}" type="button" data-task="${t.id}" aria-pressed="${t.done}" ${r.active ? '' : 'disabled'}>
         <span class="tick" aria-hidden="true">✓</span>
-        <span class="row-main">${t.icon} ${escapeHtml(t.name)}${difficultyBadge(t.xp)}<small>${escapeHtml(t.target)}</small></span>
+        <span class="row-main">${t.icon} ${escapeHtml(t.name)}${difficultyBadge(t.xp)}<small>${escapeHtml(t.target)}${t.stats?.length ? `<br>提升：${t.stats.map(x => STAT_NAMES[x]).join('、')}` : ''}</small></span>
         <span class="row-side">+${t.xp} XP</span>
       </button>`).join('');
     const penalties = r.penalties.slice().reverse().map(p => `
@@ -233,6 +244,111 @@ ${PLAN_RULES}`;
       <div class="bar"><i style="width:${inLevel / need * 100}%"></i></div>
       <div class="level-row"><span>${Math.round(inLevel)} / ${need} XP</span><span>${plan}${data.hardMode ? '・困難模式' : ''}</span></div>
     </section>`;
+  }
+
+  /* ---------- 能力狀態（計算在後端 Stats.gs） ---------- */
+  function statsPanel() {
+    const s = data.stats;
+    if (!s) return '';
+    if (statForm) return statsFormPanel();
+    if (!s.ready) {
+      return `<section class="panel"><div class="panel-head"><h2>能力狀態</h2></div>
+        <p class="hint">填年齡和性別，先以同齡平均估算你的健康與智力；完成任務會成長，太久沒做會下降。</p>
+        <button class="primary-button wide" type="button" data-stat-open>建立能力狀態</button></section>`;
+    }
+    const warn = x => x.daysLeft > 5 ? '' : `<em>${x.daysLeft ? `再 ${x.daysLeft} 天沒做會下降` : '▼ 太久沒做，下降中'}</em>`;
+    const card = (icon, name, value, gain, bar, note) => `<div class="stat"><span>${icon} ${name}</span>
+        <strong>${value}${gain > 0 ? `<i>▲${gain}</i>` : ''}</strong>
+        ${bar === null ? '' : `<div class="bar" aria-hidden="true"><i style="width:${Math.round(bar * 100)}%"></i></div>`}
+        <small>${note}</small></div>`;
+    const { vo, push, lang, pro, focus, read } = s;
+    const hours = n => n >= 100 ? Math.round(n) : Math.round(n * 10) / 10;
+    const estimated = [vo.measured ? '' : '心肺', push.measured ? '' : '肌力'].filter(Boolean).join('、');
+    return `<section class="panel"><div class="panel-head"><h2>能力狀態</h2><button class="text-button" type="button" data-stat-open>校正</button></div>
+      <h3>💪 健康</h3><div class="stat-grid">
+      ${card('🫀', '心肺 VO₂max', vo.value.toFixed(1), vo.gain, vo.percentile / 100, warn(vo) || `約勝過 ${vo.percentile}% 同齡者`)}
+      ${card('🏋️', '肌力 伏地挺身', `約 ${Math.floor(push.value)} 下`, push.gain, push.progress, warn(push) || `同齡「${push.label}」`)}</div>
+      <h3>🧠 智力</h3><div class="stat-grid">
+      ${card('🗣️', escapeHtml(lang.name), lang.level, lang.gain, lang.progress, warn(lang) || (lang.next ? `離 ${lang.next} 約 ${lang.hoursLeft} 小時` : '已達最高等級'))}
+      ${card('🎓', escapeHtml(pro.name), `${hours(pro.value)} 小時`, pro.gain, Math.min(1, pro.value / pro.target), (pro.value && warn(pro)) || (pro.value >= pro.target ? '已達目標時數' : `目標 ${pro.target} 小時`))}
+      ${card('🎯', '專注', `${hours(focus.value)} 小時`, focus.gain, null, '近 30 天')}
+      ${card('📖', '閱讀', `${Math.round(read.value)} 頁`, read.gain, null, '近 30 天')}</div>
+      <p class="hint">▲ 今天的成長。依一般研究推估，非檢測結果${estimated ? `；${estimated}以同齡平均為起點，有實測成績請按「校正」` : ''}。</p></section>`;
+  }
+
+  function statsFormPanel() {
+    const s = data.stats;
+    const first = !s.ready;
+    const f = statForm;
+    const input = (key, label, attrs) => `<label>${label}<input data-stat="${key}" value="${escapeAttr(f[key] ?? '')}" ${attrs}></label>`;
+    const number = (min, max) => `type="number" inputmode="decimal" step="any" min="${min}" max="${max}"`;
+    const select = (key, label, options) => `<label>${label}<select data-stat="${key}">${options.map(([v, t]) =>
+      `<option value="${v}" ${String(f[key] ?? '') === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`;
+    const blank = first ? '不知道可留空，會用同齡平均' : '留空就沿用目前的數值';
+    return `<section class="panel"><div class="panel-head"><h2>${first ? '建立' : '校正'}能力狀態</h2><button class="text-button" type="button" data-stat-cancel>取消</button></div>
+      <form id="statForm">
+        <div class="stat-fields">${input('age', '年齡', `${number(13, 90)} required`)}
+          ${select('sex', '性別', [['M', '男'], ['F', '女'], ['', '不填']])}</div>
+        <p class="question">健康實測（${blank}）</p>
+        <div class="stat-fields">${input('push', '伏地挺身最多幾下', number(0, 150))}
+          ${input('run12', '12 分鐘跑幾公尺', number(800, 5000))}
+          ${input('vo', '或手錶的 VO₂max', number(10, 90))}</div>
+        <p class="question">智力</p>
+        <div class="stat-fields">${input('langName', '外語', 'maxlength="10"')}
+          ${select('langLevel', '目前等級', [...(first ? [] : [['', '不變']]), ['A0', '尚未入門'], ['A1', 'A1 入門'], ['A2', 'A2 基礎'], ['B1', 'B1 中級'], ['B2', 'B2 中高級'], ['C1', 'C1 高級'], ['C2', 'C2 精通']])}
+          ${input('proName', '專業或證照', 'maxlength="12"')}
+          ${input('proTarget', '目標時數', number(1, 5000))}
+          ${input('proHours', '已累積時數', number(0, 5000))}</div>
+        <p class="hint">多益約 550 分為 B1、785 分為 B2、945 分為 C1。資料只有你看得到。</p>
+        <button class="primary-button wide" type="submit">儲存</button></form></section>`;
+  }
+
+  function openStatForm() {
+    const s = data.stats;
+    statForm = s.ready
+      ? { age: s.age, sex: s.sex, langName: s.lang.name, langLevel: '', proName: s.pro.name, proTarget: s.pro.target }
+      : { age: '', sex: 'M', langName: '英文', langLevel: 'B1', proName: '證照', proTarget: 100 };
+    renderToday();
+    document.querySelector('[data-stat="age"]').focus();
+  }
+
+  function keepStatForm() {
+    if (statForm) document.querySelectorAll('[data-stat]').forEach(x => { statForm[x.dataset.stat] = x.value; });
+  }
+
+  /** 完成任務後，比較前後數值，顯示這次帶來的成長 */
+  function showGain(before, xpBefore) {
+    const after = data.stats;
+    const parts = [];
+    const xp = Math.round((data.xp - xpBefore) * 10) / 10;
+    if (xp > 0) parts.push(`+${xp} XP`);
+    if (before?.ready && after?.ready) {
+      for (const [key, label, unit] of [['vo', '心肺', ''], ['push', '肌力', ' 下'], ['lang', after.lang.name, ' 小時'],
+        ['pro', after.pro.name, ' 小時'], ['focus', '專注', ' 小時'], ['read', '閱讀', ' 頁']]) {
+        const change = Math.round((after[key].gain - before[key].gain) * 100) / 100;
+        if (change > 0) parts.push(`${label} +${change}${unit}`);
+      }
+      if (after.lang.level > before.lang.level) parts.push(`🎉 升上 ${after.lang.level}`);
+      if (after.push.label !== before.push.label && after.push.value > before.push.value) parts.push(`🎉 肌力達到「${after.push.label}」`);
+    }
+    if (!parts.length) return;
+    let box = $('gainToast');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'gainToast';
+      box.setAttribute('role', 'status');
+      document.body.append(box);
+    }
+    box.textContent = parts.join('　');
+    box.classList.add('show');
+    clearTimeout(gainTimer);
+    gainTimer = setTimeout(() => box.classList.remove('show'), 3500);
+  }
+
+  async function check(payload) {
+    const before = data.stats;
+    const xp = data.xp;
+    if (await send(payload) && payload.done) showGain(before, xp);
   }
 
   function habitsPanel() {
@@ -335,6 +451,8 @@ ${PLAN_RULES}`;
           <input id="taskName" maxlength="30" value="${escapeAttr(t.name)}" placeholder="名稱，例如：體能" aria-label="任務名稱" required></div>
         <p class="question">難度（越難獎勵越高${data.hardMode || planner ? '，困難模式下漏做也扣越多' : ''}）</p>
         ${chips('difficulty', DIFFICULTIES.map(x => [x.xp, `${x.name} +${x.xp}`]), [String(t.xp)])}
+        <div class="stat-fields"><label>提升的能力<select id="taskStat"><option value="">自動判斷</option>${Object.entries(STAT_NAMES).map(([v, n]) =>
+          `<option value="${v}" ${t.stat === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div>
         <textarea id="taskTarget" rows="4" maxlength="600" placeholder="每日目標，例如：走路 20 分鐘" aria-label="每日目標" required>${escapeHtml(t.target)}</textarea>
         <p class="hint">每行一項。只在某幾天做，開頭寫「一三五：」。每週遞增用大括號，例如「一三五：走路 {10, 15, 20} 分鐘」代表第 1、2、3 週，之後沿用最後一個數字。</p>
         <div class="inline-form">
@@ -427,7 +545,7 @@ ${PLAN_RULES}`;
   function readTaskForm() {
     Object.assign(editingTask, {
       icon: $('taskIcon').value.trim(), name: $('taskName').value.trim(),
-      target: $('taskTarget').value.trim()
+      stat: $('taskStat').value, target: $('taskTarget').value.trim()
     });
   }
 
@@ -461,7 +579,7 @@ ${PLAN_RULES}`;
     const length = lines.slice(from).indexOf('【計畫結束】');
     if (length < 0) return fail('找不到【計畫結束】，計畫可能沒有輸出完整或沒有複製完整');
 
-    const TASK_KEYS = ['任務', '圖示', '難度', '星期', '內容', '每週'];
+    const TASK_KEYS = ['任務', '圖示', '難度', '屬性', '星期', '內容', '每週'];
     const weekKeys = Array.from({ length: 10 }, (_, i) => `第${i + 1}週`);
     const stageKeys = [1, 2, 3, 4].map(n => `階段${n}`);
     const planKeys = ['計畫名稱', '計畫目標', ...stageKeys, ...weekKeys];
@@ -499,10 +617,12 @@ ${PLAN_RULES}`;
     if (blocks.length > 15) problems.push(`任務有 ${blocks.length} 個，最多 15 個`);
     const tasks = blocks.map((b, i) => {
       const where = `第 ${i + 1} 個任務${b['任務'] ? `（${b['任務'].slice(0, 12)}）` : ''}`;
-      const [name, icon, level, daysText, content, weekly] = [30, 20, 20, 40, 100, 200].map((max, k) => read(b, TASK_KEYS[k], max, where));
+      const [name, icon, level, statText, daysText, content, weekly] = [30, 20, 20, 20, 40, 100, 200].map((max, k) => read(b, TASK_KEYS[k], max, where));
       // 容許「困難（30 XP）」，分數一律以難度為準
       const difficulty = DIFFICULTIES.find(d => d.name === level.replace(/\s*[（(].*$/, ''));
       if (level && !difficulty) problems.push(`${where}「難度」要從「${DIFFICULTIES.map(d => d.name).join('、')}」選一個，目前是「${level}」`);
+      const stat = Object.keys(STAT_NAMES).find(k => STAT_NAMES[k] === statText);
+      if (statText && !stat) problems.push(`${where}「屬性」要從「${Object.values(STAT_NAMES).join('、')}」選一個，目前是「${statText}」`);
       const days = parseDays(daysText);
       if (daysText && days === null) problems.push(`${where}「星期」要寫「每天」或「一三五」這樣的日子，目前是「${daysText}」`);
 
@@ -517,7 +637,7 @@ ${PLAN_RULES}`;
         if (values.some(v => !/^\d+(\.\d+)?$|^\d{1,2}:\d{2}$/.test(v))) problems.push(`${where}「每週」只能填數字或時間，單位請寫在「內容」`);
       }
       return {
-        icon: icon.length > 8 ? '✨' : icon, name, xp: difficulty?.xp,
+        icon: icon.length > 8 ? '✨' : icon, name, xp: difficulty?.xp, stat,
         target: (days ? `${days}：` : '') + body.replace(/\{n\}/g, `{${values.join(', ')}}`)
       };
     });
@@ -602,8 +722,8 @@ ${PLAN_RULES}`;
       try { await toggleComplete(d.note); } finally { busy = false; }
       return;
     }
-    if (d.habit) return send({ action: 'toggleHabit', id: d.habit, date: data.today, done: b.getAttribute('aria-pressed') !== 'true' });
-    if (d.task) return send({ action: 'toggleReset', task: d.task, date: data.today, done: b.getAttribute('aria-pressed') !== 'true' });
+    if (d.habit) return check({ action: 'toggleHabit', id: d.habit, date: data.today, done: b.getAttribute('aria-pressed') !== 'true' });
+    if (d.task) return check({ action: 'toggleReset', task: d.task, date: data.today, done: b.getAttribute('aria-pressed') !== 'true' });
     if ('newTask' in d) { editingTask = { id: '', icon: '✨', name: '', xp: 10, target: '' }; renderPlan(); return $('taskName').focus(); }
     if ('newDraft' in d || d.editDraft) {
       keepPlanner();
@@ -629,6 +749,8 @@ ${PLAN_RULES}`;
       if (!confirm('已經多做 1 個番茄鐘或 30 下深蹲了嗎？')) return;
       return send({ action: 'makeupReset', date: d.makeup });
     }
+    if ('statOpen' in d) return openStatForm();
+    if ('statCancel' in d) { statForm = null; return renderToday(); }
     if (d.quick) return send({ action: 'addHealth', type: 'water', amount: Number(d.quick) });
     if (d.delHealth) return send({ action: 'deleteHealth', id: d.delHealth });
     if (d.chip) return onChip(d.chip, d.value);
@@ -698,6 +820,12 @@ ${PLAN_RULES}`;
         return renderPlan();
       }
       if (await send({ action: 'saveResetTask', task: editingTask })) { editingTask = null; renderPlan(); }
+    } else if (form.id === 'statForm') {
+      event.preventDefault();
+      keepStatForm();
+      const stats = statForm;
+      statForm = null; // 儲存成功後會重繪成狀態欄
+      if (!await send({ action: 'saveStats', stats })) { statForm = stats; renderToday(); }
     } else if (form.id === 'resetForm') {
       event.preventDefault();
       if (await send({ action: 'startReset', start: $('resetStart').value })) showTab('today');
