@@ -7,16 +7,89 @@ const Plus = (() => {
     health: '身體健康', fitness: '運動習慣', study: '學習成長',
     focus: '專注自律', sleep: '改善睡眠', mind: '穩定情緒'
   };
-  const LEVELS = ['輕量', '標準', '挑戰'];
-  // 每個目標的習慣；{n} 依強度取用 amounts
+  // 不用 AI 時的起點，格式與每日任務設定相同
   const TEMPLATES = {
-    health: [['💧', '喝水 {n} ml', [1200, 1500, 2000]], ['🥗', '每天吃蔬菜 {n} 份', [1, 2, 3]]],
-    fitness: [['🏃', '運動 {n} 分鐘', [10, 20, 40], true], ['🚶', '走路 {n} 分鐘', [10, 20, 30]]],
-    study: [['📖', '閱讀 {n} 頁', [5, 10, 20]], ['✏️', '學習 {n} 分鐘', [15, 30, 60]]],
-    focus: [['🎯', '專注工作 {n} 分鐘', [25, 50, 90]], ['📵', '起床後 {n} 分鐘不滑手機', [10, 20, 30]]],
-    sleep: [['🌙', '{bed} 前上床'], ['⏰', '{wake} 前起床']],
-    mind: [['🧘', '冥想 {n} 分鐘', [3, 5, 10]], ['📝', '寫下 {n} 件感謝的事', [1, 3, 3]]]
+    health: [['💧', '喝水', 10, '喝水 {1200, 1400, 1600, 1800, 2000} ml'], ['🥗', '蔬菜', 10, '吃蔬菜 {1, 1, 2, 2, 3} 份']],
+    fitness: [['🏃', '運動', 30, '一三五：運動 {10, 15, 20, 25, 30} 分鐘\n日：伸展 10 分鐘']],
+    study: [['📖', '閱讀', 15, '閱讀 {5, 8, 10, 12, 15} 頁'], ['✏️', '學習', 25, '一二三四五：學習 {15, 20, 25, 30, 40} 分鐘']],
+    focus: [['🎯', '專注', 25, '一二三四五：不分心專注 {25, 25, 50, 50, 75} 分鐘']],
+    sleep: [['🌙', '早睡', 20, '{23:45, 23:30, 23:15, 23:00} 前上床']],
+    mind: [['🧘', '冥想', 15, '冥想 {3, 5, 8, 10} 分鐘']]
   };
+  const AI_SITES = { ChatGPT: 'https://chatgpt.com/', Claude: 'https://claude.ai/new', Gemini: 'https://gemini.google.com/app' };
+  /** 給 AI 的模板與 parsePlan 使用同一套欄位；修改時兩邊要一起改 */
+  const PLAN_TEMPLATE = `【計畫開始】
+計畫名稱：（20 字以內）
+計畫目標：（一句話，50 字以內）
+階段1：（第 1–3 週的階段名稱，6 字以內）
+階段2：（第 4–6 週）
+階段3：（第 7–9 週）
+階段4：（第 10 週）
+第1週：（這週要達成的里程碑，30 字以內）
+第2週：（里程碑）
+第3週：（里程碑）
+第4週：（里程碑）
+第5週：（里程碑）
+第6週：（里程碑）
+第7週：（里程碑）
+第8週：（里程碑）
+第9週：（里程碑）
+第10週：（里程碑）
+
+任務：（名稱，12 字以內）
+圖示：（一個表情符號）
+XP：（5 到 40 的整數）
+星期：（每天，或要做的日子，例如 一三五）
+內容：（當天要做的事，會逐週變動的數字寫成 {n}）
+每週：（第 1 到 10 週的 {n}，共 10 個數字，用逗號分隔；沒有 {n} 就寫 無）
+【計畫結束】`;
+
+  const PLAN_RULES = `格式規定：
+- 每個欄位各占一行，欄位名稱、順序都不要更改，也不要新增欄位。括號內是說明，請換成實際內容。
+- 每個任務都要有「任務、圖示、XP、星期、內容、每週」六行；多個任務就重複這六行，任務之間空一行。
+- 同一件事在不同日子的做法不同時，請拆成兩個任務。
+- 「每週」只能填數字或時間（例如 23:30），單位寫在「內容」裡。
+
+任務範例：
+任務：跑走訓練
+圖示：🏃
+XP：30
+星期：一三五
+內容：跑走交替 {n} 分鐘
+每週：10,12,14,16,18,20,22,24,26,28
+
+任務：伸展
+圖示：🧘
+XP：10
+星期：每天
+內容：伸展 5 分鐘
+每週：無`;
+
+  const PLAN_PROMPT = `你是習慣養成教練，請用台灣繁體中文幫我規劃 66 天（10 週）的每日任務。
+
+請先問我想達成什麼目標，以及最多 4 個會影響規劃的問題（例如目前程度、每天可用時間、身體限制）。等我回答後，再依照下面的模板給我完整計畫。
+
+規劃原則：
+- 3 到 8 個任務，具體、能明確判斷有沒有完成，每天的總時間不超過我可用的時間。
+- 第 1 週要很容易做到，之後逐週小幅增加；運動要安排休息或輕鬆的日子。
+- 每天的 XP 合計約 100，越費力的任務分數越高。
+- 有傷病時避開相關動作，不要建議極端節食或取代醫療。
+
+最後的計畫請放在同一個程式碼區塊，完全照這個模板：
+
+${PLAN_TEMPLATE}
+
+${PLAN_RULES}`;
+
+  const fixPrompt = errors => `你給的計畫有些地方不符合格式，TimeBoard 無法讀取：
+${errors.map((e, i) => `${i + 1}. ${e}`).join('\n')}
+
+請修正這些問題，其他內容維持不變，並重新輸出從【計畫開始】到【計畫結束】的完整計畫，放在同一個程式碼區塊。模板如下：
+
+${PLAN_TEMPLATE}
+
+${PLAN_RULES}`;
+
   const HEALTH = {
     water: { title: '💧 飲水', unit: 'ml', quick: [200, 300, 500] },
     exercise: { title: '🏃 運動', unit: '分鐘', label: '項目，例如慢跑' },
@@ -33,7 +106,7 @@ const Plus = (() => {
   let data = null;
   let tab = 'today';
   let busy = false;
-  let quiz = null;    // 問卷答案；null 代表沒有在填
+  let planner = null; // 規劃中的內容；null 代表沒有在規劃
   let editing = null; // 編輯中的習慣
   let editingTask = null; // 編輯中的 Life Reset 任務
 
@@ -129,6 +202,7 @@ const Plus = (() => {
       ? '<button class="ghost-button wide" type="button" data-shield-off>今天已免戰，點此取消</button>'
       : `<button class="ghost-button wide" type="button" data-shield="${data.today}" ${r.shieldsLeft ? '' : 'disabled'}>今天免戰（剩 ${r.shieldsLeft} 次）</button>`;
     return `<section class="panel"><div class="panel-head"><h2>${r.active ? '今日任務' : '任務預告'}｜Day ${Math.max(1, r.day)}（${shortDate(r.date)}）</h2><span>${doneCount} / ${r.tasks.length}</span></div>
+      ${r.plan ? `<p class="milestone"><b>${escapeHtml(r.plan.name)}</b>本週里程碑：${escapeHtml(r.plan.milestones[r.week - 1])}</p>` : ''}
       <p class="hint">${escapeHtml(r.stage)}階段・第 ${r.week} 週<br>${r.tasks.length ? `完成 ${r.threshold} 項即達標，全部完成再加 ${r.bonus} XP。` : '今天沒有排定的任務，好好休息。'}</p>
       ${rows}${shield}</section>
       ${penalties ? `<section class="panel"><div class="panel-head"><h2>待補救</h2></div>
@@ -159,7 +233,7 @@ const Plus = (() => {
       </button>`).join('');
     const empty = data.habits.length
       ? '<p class="hint">今天沒有排定的習慣，好好休息。</p>'
-      : `<p class="hint">回答幾個問題，建立你的 66 天計畫。</p><button class="primary-button wide" type="button" data-go-plan>建立計畫</button>`;
+      : `<p class="hint">說出你的目標，建立 66 天計畫。</p><button class="primary-button wide" type="button" data-go-plan>建立計畫</button>`;
     return `<section class="panel"><div class="panel-head"><h2>${data.reset && data.reset.active ? '額外習慣' : '今日習慣'}</h2><span>${due.filter(h => h.done).length} / ${due.length}</span></div>${rows || empty}</section>`;
   }
 
@@ -206,35 +280,44 @@ const Plus = (() => {
   const daysText = days => days.length === 7 ? '每天' : '每週' + [...days].map(d => DAY_NAMES[d]).join('、');
 
   function renderPlan() {
-    $('view-plan').innerHTML = quiz ? quizPanel() : planPanels();
+    $('view-plan').innerHTML = planner ? plannerPanel() : planPanels();
   }
 
   /** Life Reset 的開始表單，或 66 天地圖 */
   function resetPlanPanel() {
-    if (data.reset === undefined) return ''; // 後端尚未更新
     const r = data.reset;
     if (!r) {
-      return `<section class="panel"><div class="panel-head"><h2>Life Reset 任務系統</h2></div>
-        <p class="hint">先在下方新增每天的任務，再選開始日期。會取代目前的 66 天計畫並開啟困難模式；XP 會保留，現有習慣改為額外習慣，不影響連續天數。</p>
+      return !data.resetTasks.length ? '' : `<section class="panel"><div class="panel-head"><h2>Life Reset 任務系統</h2></div>
+        <p class="hint">任務準備好後，選擇開始日期。會取代目前的 66 天計畫並開啟困難模式；XP 會保留，現有習慣改為額外習慣，不影響連續天數。</p>
         <form class="inline-form" id="resetForm"><input id="resetStart" type="date" min="${data.today}" value="${data.today}" aria-label="開始日期" required>
-        <button class="primary-button" type="submit" ${data.resetTasks.length ? '' : 'disabled'}>開始</button></form></section>` + resetTasksPanel();
+        <button class="primary-button" type="submit">開始</button></form></section>`;
     }
     const cells = r.map.map((status, i) => {
       const [mark, label] = MAP_MARKS[status];
       return `<div class="map-${status}" role="img" aria-label="第 ${i + 1} 天 ${label}"><b>${i + 1}</b>${mark}</div>`;
     }).join('');
-    return `<section class="panel"><div class="panel-head"><h2>66 天地圖</h2><span>${r.start} 開始</span></div>
+    const plan = !r.plan ? '' : `<section class="panel"><div class="panel-head"><h2>${escapeHtml(r.plan.name)}</h2></div>
+      <p class="hint">${escapeHtml(r.plan.goal)}</p>${roadmap(r.plan, r.week)}</section>`;
+    return `${plan}<section class="panel"><div class="panel-head"><h2>66 天地圖</h2><span>${r.start} 開始</span></div>
       <div class="map">${cells}</div>
-      <p class="hint">★ 全勤　✔ 達標　✖ 未達標　◇ 免戰　▶ 今日<br>免戰剩 ${r.shieldsLeft} 次</p></section>` + resetTasksPanel();
+      <p class="hint">★ 全勤　✔ 達標　✖ 未達標　◇ 免戰　▶ 今日<br>免戰剩 ${r.shieldsLeft} 次</p></section>`;
   }
 
   function resetTasksPanel() {
-    const t = editingTask;
     const rows = data.resetTasks.map(x => `
       <div class="row"><span class="row-main">${escapeHtml(x.icon)} ${escapeHtml(x.name)}<small>${x.xp} XP</small></span>
         <button class="text-button" type="button" data-edit-task="${escapeAttr(x.id)}">編輯</button></div>`).join('');
-    const editor = t ? `<form id="taskForm">
-        <p class="question">${t.id ? '編輯任務' : '新增任務'}</p>
+    const editor = editingTask ? taskEditor() : '<button class="text-button" type="button" data-new-task>＋ 新增任務</button>';
+    return `<section class="panel"><div class="panel-head"><h2>每日任務設定</h2><span>${data.resetTasks.length} 項</span></div>
+      <p class="hint">內容只存在你的試算表。新增或修改從今天起生效，不影響過去的紀錄。</p>${rows}${editor}</section>`;
+  }
+
+  /** 每日任務設定與規劃草稿共用；草稿的 editingTask.draft 是它在清單中的位置 */
+  function taskEditor() {
+    const t = editingTask;
+    const isNew = !t.id && !(t.draft < planner?.tasks.length);
+    return `<form id="taskForm">
+        <p class="question">${isNew ? '新增任務' : '編輯任務'}</p>
         <div class="inline-form task-fields"><input id="taskIcon" maxlength="8" value="${escapeAttr(t.icon)}" aria-label="圖示">
           <input id="taskName" maxlength="30" value="${escapeAttr(t.name)}" placeholder="名稱，例如：體能" aria-label="任務名稱" required>
           <input id="taskXp" type="number" inputmode="numeric" min="1" max="100" value="${t.xp}" aria-label="XP" required></div>
@@ -243,10 +326,210 @@ const Plus = (() => {
         <div class="inline-form">
           <button class="primary-button" type="submit">儲存</button>
           <button class="ghost-button" type="button" data-cancel-task>取消</button>
-          ${t.id ? '<button class="danger-button" type="button" data-delete-task>刪除</button>' : ''}
-        </div></form>` : '<button class="text-button" type="button" data-new-task>＋ 新增任務</button>';
-    return `<section class="panel"><div class="panel-head"><h2>每日任務設定</h2><span>${data.resetTasks.length} 項</span></div>
-      <p class="hint">內容只存在你的試算表。新增或修改從今天起生效，不影響過去的紀錄。</p>${rows}${editor}</section>`;
+          ${isNew ? '' : '<button class="danger-button" type="button" data-delete-task>刪除</button>'}
+        </div></form>`;
+  }
+
+  /** 把 {10, 15, 20} 縮短成 10→20，方便瀏覽 */
+  const shortTarget = target => target.replace(/\{([^}]*)\}/g, (all, list) => {
+    const values = list.split(/[,，]/).map(v => v.trim());
+    return values[0] === values.at(-1) ? values[0] : `${values[0]}→${values.at(-1)}`;
+  });
+
+  /* ---------- 規劃：把模板交給使用者自己的 AI 填寫 → 貼回檢查 → 草稿 ---------- */
+  function plannerPanel() {
+    const p = planner;
+    const head = title => `<div class="panel-head"><h2>${title}</h2><button class="text-button" type="button" data-plan-cancel>離開</button></div>`;
+    const error = p.error ? `<p class="hint error" role="alert">${escapeHtml(p.error)}</p>` : '';
+
+    if (p.step === 'paste') {
+      const problems = !p.problems.length ? '' : `<div class="problems" role="alert">
+          <p class="question">有 ${p.problems.length} 個地方不符合格式</p>
+          <ul>${p.problems.slice(0, 8).map(x => `<li>${escapeHtml(x)}</li>`).join('')}</ul>
+          ${p.problems.length > 8 ? `<p class="hint">還有 ${p.problems.length - 8} 個，修正詞裡會全部列出。</p>` : ''}
+          <button class="primary-button wide" type="button" data-copy="planFix">複製修正詞，貼回給 AI</button>
+          <details><summary>查看修正詞</summary><textarea id="planFix" rows="6" readonly aria-label="修正詞">${escapeHtml(fixPrompt(p.problems))}</textarea></details>
+          <p class="hint">也可以直接在上面修改，再檢查一次。</p></div>`;
+      return `<section class="panel">${head('用 AI 建立計畫')}
+        <ol class="steps"><li>複製模板，貼給你常用的 AI。</li><li>告訴它你的目標，回答它的問題。</li><li>複製它給的整份計畫，貼到下面。</li></ol>
+        <button class="${p.pasted ? 'ghost-button' : 'primary-button'} wide" type="button" data-copy="planPrompt">複製計畫模板</button>
+        <div class="chip-row">${Object.keys(AI_SITES).map(name => `<button type="button" data-site="${name}">${name} ↗</button>`).join('')}</div>
+        <details><summary>查看模板</summary><textarea id="planPrompt" rows="8" readonly aria-label="計畫模板">${escapeHtml(PLAN_PROMPT)}</textarea></details>
+        <textarea id="planPaste" rows="8" placeholder="貼上從【計畫開始】到【計畫結束】的內容" aria-label="AI 填好的計畫">${escapeHtml(p.pasted)}</textarea>
+        ${error}
+        <button class="${p.problems.length ? 'ghost-button' : 'primary-button'} wide" type="button" data-plan-parse>檢查格式並產生草稿</button>
+        ${problems}
+        <button class="text-button wide" type="button" data-plan-templates>不用 AI，從範本開始</button></section>`;
+    }
+
+    if (p.step === 'template') {
+      return `<section class="panel">${head('從範本開始')}
+        <p class="question">想改善什麼？（可複選）</p>${chips('goals', Object.entries(GOALS), p.goals)}
+        <div class="inline-form"><button class="ghost-button" type="button" data-plan-back>上一步</button>
+        <button class="primary-button wide" type="button" data-plan-template>產生草稿</button></div></section>`;
+    }
+
+    const rows = p.tasks.map((t, i) => editingTask?.draft === i ? taskEditor() : `
+      <div class="row"><span class="row-main">${escapeHtml(t.icon)} ${escapeHtml(t.name)}<small class="lines">${escapeHtml(shortTarget(t.target))}</small></span>
+        <span class="row-side">${t.xp} XP</span>
+        <button class="text-button" type="button" data-edit-draft="${i}">編輯</button></div>`).join('');
+    const adding = editingTask && editingTask.draft === p.tasks.length;
+    const running = data.reset && data.reset.day <= data.planDays;
+    const existing = data.resetTasks.length;
+    const summary = !p.plan ? '' : `<section class="panel">${head('計畫草稿')}
+        <p class="question">${escapeHtml(p.plan.name)}</p><p class="hint">${escapeHtml(p.plan.goal)}</p>${roadmap(p.plan)}
+        <p class="hint">要修改名稱、階段或里程碑，請回上一步直接改文字；重新檢查會覆蓋下方改過的任務。</p></section>`;
+    const mode = !existing ? '' : `<p class="question">你已經有 ${existing} 項任務</p>
+      ${chips('mode', [['add', '加到現有任務'], ['replace', '取代現有任務']], [p.mode])}
+      ${p.plan && data.reset?.plan ? `<p class="hint">目前的計畫「${escapeHtml(data.reset.plan.name)}」的名稱、階段與里程碑會換成這一份。</p>` : ''}`;
+    const start = running ? `<p class="hint">從今天起生效，66 天計畫維持 ${data.reset.start} 開始。</p>`
+      : `<p class="question">開始日期</p><div class="inline-form"><input id="planStart" type="date" min="${data.today}" value="${p.start}" aria-label="開始日期"></div>
+         <p class="hint">開始後會開啟困難模式，可在「計畫」關閉；XP 會保留。</p>`;
+    return `${summary}<section class="panel">${p.plan ? '<div class="panel-head"><h2>每日任務</h2></div>' : head('任務草稿')}
+        <p class="hint">${p.tasks.length ? '還沒儲存，每一項都能修改。「10→30」代表從第 1 週的 10 逐週變成 30。' : '還沒有任務，請新增。'}</p>
+        ${rows}${adding ? taskEditor() : '<button class="text-button" type="button" data-new-draft>＋ 新增任務</button>'}</section>
+      <section class="panel">${mode}${start}${error}
+        <div class="inline-form"><button class="ghost-button" type="button" data-plan-back>上一步</button>
+        <button class="primary-button wide" type="button" data-plan-apply ${p.tasks.length && !editingTask ? '' : 'disabled'}>${running ? '套用' : '開始 66 天'}</button></div></section>`;
+  }
+
+  /** 階段與每週里程碑；week 是目前週次，草稿不標示 */
+  function roadmap(plan, week = 0) {
+    const weeks = plan.milestones.map((text, i) => {
+      const stage = i % 3 ? '' : `<li class="stage">${escapeHtml(plan.stages[i / 3])}</li>`;
+      return `${stage}<li ${i + 1 === week ? 'class="now" aria-current="step"' : ''}><b>第 ${i + 1} 週</b>${escapeHtml(text)}</li>`;
+    }).join('');
+    return `<details><summary>階段與每週里程碑</summary><ol class="roadmap">${weeks}</ol></details>`;
+  }
+
+  /** 重繪前先存下還沒送出的文字 */
+  function keepPlanner() {
+    if (!planner) return;
+    if ($('planStart')) planner.start = $('planStart').value;
+    if ($('planPaste')) planner.pasted = $('planPaste').value;
+    if (editingTask && $('taskForm')) readTaskForm();
+  }
+
+  function readTaskForm() {
+    Object.assign(editingTask, {
+      icon: $('taskIcon').value.trim(), name: $('taskName').value.trim(),
+      xp: Number($('taskXp').value), target: $('taskTarget').value.trim()
+    });
+  }
+
+  /** 複製唯讀文字框的內容；內嵌瀏覽器不允許時，展開文字讓使用者手動複製 */
+  async function copyBox(id) {
+    const box = $(id);
+    try {
+      await navigator.clipboard.writeText(box.value);
+      showStatus('已複製，請貼給 AI');
+      setTimeout(() => showStatus(''), 2000);
+    } catch (e) {
+      box.closest('details').open = true;
+      box.focus();
+      box.select();
+      showStatus('無法自動複製，請長按文字手動複製');
+    }
+  }
+
+  /**
+   * 逐欄檢查 AI 填好的模板，回傳 { plan, tasks, problems }；有任何 problems 就不能產生草稿。
+   * 只容許不影響內容的差異：Markdown 符號、全形符號、空白，以及計畫前後的說明文字。
+   */
+  function parsePlan(text) {
+    const problems = [];
+    const lines = text.split(/\r?\n/).map(raw => raw.replace(/\*\*|`/g, '').replace(/^\s*(?:[-*•>#]+\s+|\d+[.)]\s+)*/, '')
+      .replace(/｛/g, '{').replace(/｝/g, '}').trim());
+    const fail = message => ({ plan: null, tasks: [], problems: [message] });
+    // 整段對話一起貼上時，採用最後一份計畫
+    const from = lines.lastIndexOf('【計畫開始】');
+    if (from < 0) return fail('找不到【計畫開始】，請貼上完整的計畫');
+    const length = lines.slice(from).indexOf('【計畫結束】');
+    if (length < 0) return fail('找不到【計畫結束】，計畫可能沒有輸出完整或沒有複製完整');
+
+    const TASK_KEYS = ['任務', '圖示', 'XP', '星期', '內容', '每週'];
+    const weekKeys = Array.from({ length: 10 }, (_, i) => `第${i + 1}週`);
+    const stageKeys = [1, 2, 3, 4].map(n => `階段${n}`);
+    const planKeys = ['計畫名稱', '計畫目標', ...stageKeys, ...weekKeys];
+    const head = {};
+    const blocks = [];
+    for (const line of lines.slice(from + 1, from + length)) {
+      if (!line || /^[-—=_]+$/.test(line)) continue;
+      const m = line.match(/^([^：:]{1,12})[：:]\s*(.*)$/);
+      const key = m && m[1].replace(/\s/g, '').replace(/周/g, '週').replace(/^xp$/i, 'XP')
+        .replace(/^任務\d+$/, '任務').replace(/^(第\d+週)里程碑$/, '$1');
+      const isTask = TASK_KEYS.includes(key);
+      if (!isTask && !planKeys.includes(key)) { problems.push(`看不懂這一行：「${line.slice(0, 40)}」`); continue; }
+      if (key === '任務') blocks.push({});
+      const target = isTask ? blocks.at(-1) : head;
+      if (!target) problems.push(`「${key}」要寫在「任務」之後`);
+      else if (key in target) problems.push(isTask ? `第 ${blocks.length} 個任務的「${key}」重複` : `「${key}」重複`);
+      else target[key] = m[2].trim();
+    }
+
+    // 沒填、或仍是模板裡的（說明）都算缺少
+    const read = (source, key, max, where) => {
+      const value = source[key] || '';
+      if (!value || /^（[^（）]*）$/.test(value)) problems.push(`${where}缺少「${key}」`);
+      else if (value.length > max) problems.push(`${where}「${key}」太長，請縮短到 ${max} 字以內`);
+      else return value;
+      return '';
+    };
+    const plan = {
+      name: read(head, '計畫名稱', 30, ''), goal: read(head, '計畫目標', 100, ''),
+      stages: stageKeys.map(k => read(head, k, 12, '').replace(/(.)階段$/, '$1')),
+      milestones: weekKeys.map(k => read(head, k, 60, ''))
+    };
+
+    if (!blocks.length) problems.push('沒有任何任務');
+    if (blocks.length > 15) problems.push(`任務有 ${blocks.length} 個，最多 15 個`);
+    const tasks = blocks.map((b, i) => {
+      const where = `第 ${i + 1} 個任務${b['任務'] ? `（${b['任務'].slice(0, 12)}）` : ''}`;
+      const [name, icon, xpText, daysText, content, weekly] = [30, 20, 20, 40, 100, 200].map((max, k) => read(b, TASK_KEYS[k], max, where));
+      const xp = Number((xpText.match(/^\+?(\d+)\s*(?:XP)?$/i) || [])[1]);
+      if (xpText && !(xp >= 1 && xp <= 100)) problems.push(`${where}「XP」要是 1 到 100 的整數，目前是「${xpText}」`);
+      const days = parseDays(daysText);
+      if (daysText && days === null) problems.push(`${where}「星期」要寫「每天」或「一三五」這樣的日子，目前是「${daysText}」`);
+
+      const body = content.replace(/\{\s*n\s*\}/gi, '{n}');
+      const varies = body.includes('{n}');
+      const values = !weekly || /^(無|没有|沒有)$/.test(weekly) ? [] : weekly.replace(/：/g, ':').split(/\s*[,，、]\s*/);
+      if (/[{}]/.test(body.replace(/\{n\}/g, ''))) problems.push(`${where}「內容」的大括號只能寫 {n}`);
+      if (/^[日一二三四五六]+\s*[：:]/.test(body)) problems.push(`${where}「內容」不要寫星期，請寫在「星期」`);
+      if (content && weekly) {
+        if (varies && values.length !== 10) problems.push(`${where}「每週」要有 10 個數字，目前有 ${values.length} 個`);
+        if (!varies && values.length) problems.push(`${where}「內容」沒有 {n}，請在會變動的數字位置寫 {n}，或把「每週」改成「無」`);
+        if (values.some(v => !/^\d+(\.\d+)?$|^\d{1,2}:\d{2}$/.test(v))) problems.push(`${where}「每週」只能填數字或時間，單位請寫在「內容」`);
+      }
+      return {
+        icon: icon.length > 8 ? '✨' : icon, name, xp,
+        target: (days ? `${days}：` : '') + body.replace(/\{n\}/g, `{${values.join(', ')}}`)
+      };
+    });
+    return { plan, tasks, problems };
+  }
+
+  /** 「每週一、三、五」「平日」「週一到週五」→「一三五」；每天回傳空字串，看不懂回傳 null */
+  function parseDays(text) {
+    const week = '一二三四五六日';
+    const found = text.replace(/每[天日]/g, week).replace(/平日/g, '一二三四五').replace(/[週周]末/g, '六日').replace(/(星期|禮拜|[週周])天/g, '日')
+      .replace(/每|星期|禮拜|[週周、,，\s和及與]/g, '')
+      .replace(/([一二三四五六])[到至~～–-]([二三四五六日])/g, (all, a, b) => week.slice(week.indexOf(a), week.indexOf(b) + 1));
+    if (!/^[日一二三四五六]+$/.test(found)) return null;
+    const days = [...week].filter(d => found.includes(d)).join('');
+    return days === week ? '' : days;
+  }
+
+  async function applyPlan() {
+    keepPlanner();
+    const running = data.reset && data.reset.day <= data.planDays;
+    const replace = planner.mode === 'replace';
+    if (replace && !confirm(`確定要取代現有的 ${data.resetTasks.length} 項任務嗎？過去的紀錄會保留。`)) return;
+    if (await send({ action: 'applyPlan', plan: planner.plan, tasks: planner.tasks, replace, start: running ? '' : planner.start })) {
+      planner = null;
+      renderPlan();
+      showTab('today');
+    }
   }
 
   function planPanels() {
@@ -263,41 +546,14 @@ const Plus = (() => {
           ${editing.id ? '<button class="danger-button" type="button" data-delete-habit>刪除</button>' : ''}
         </div></form>` : '<button class="text-button" type="button" data-new-habit>＋ 新增習慣</button>';
     return resetPlanPanel() + `
-      <section class="panel"><div class="panel-head"><h2>${data.reset ? '改用問卷計畫' : '66 天計畫'}</h2><span>${data.planStart ? `${data.planStart} 開始` : '尚未開始'}</span></div>
-        <p class="hint">${data.reset ? '重新規劃會結束 Life Reset 任務系統；XP 會保留。' : '漏打卡會中斷連續天數，但計畫不會重頭開始。'}</p>
-        <button class="${data.planStart ? 'ghost-button' : 'primary-button'} wide" type="button" data-start-quiz>${data.planStart ? '重新規劃' : '回答問題，建立計畫'}</button></section>
+      <section class="panel"><div class="panel-head"><h2>規劃任務</h2></div>
+        <p class="hint">把模板交給你常用的 AI 填寫，貼回來就能產生計畫；也可以從範本開始。確認後才會套用。</p>
+        <button class="${data.resetTasks.length ? 'ghost-button' : 'primary-button'} wide" type="button" data-go-plan>開始規劃</button></section>
+      ${resetTasksPanel()}
       <section class="panel"><div class="panel-head"><h2>我的習慣</h2><span>${data.habits.length} 個</span></div>${rows}${editor}</section>
       <section class="panel"><div class="panel-head"><h2>困難模式</h2>
         <button class="${data.hardMode ? 'primary-button' : 'ghost-button'}" type="button" data-hard aria-pressed="${data.hardMode}">${data.hardMode ? '已開啟' : '已關閉'}</button></div>
         <p class="hint">${data.reset ? '開啟後，漏做的任務隔天會扣掉該任務一半的 XP，最低扣到 0。' : '開啟後，每漏掉一個當天排定的習慣，隔天會扣 5 XP，最低扣到 0。'}</p></section>`;
-  }
-
-  function quizPanel() {
-    if (quiz.result) {
-      const picks = quiz.result.map((h, i) => `
-        <button class="row ${h.on ? 'done' : ''}" type="button" data-pick="${i}" aria-pressed="${h.on}" style="text-decoration:none">
-          <span class="tick" aria-hidden="true">✓</span>
-          <span class="row-main" style="text-decoration:none;color:inherit">${h.icon} ${escapeHtml(h.name)}<small>${daysText(h.days)}</small></span></button>`).join('');
-      return `<section class="panel"><div class="panel-head"><h2>你的計畫</h2><span>點選可取消</span></div>${picks}
-        <p class="hint">${data.reset ? '開始後會結束 Life Reset 任務系統。' : ''}${data.habits.length ? '開始後會取代目前的習慣清單，並從第 1 天算起；XP 會保留。' : '開始後仍可隨時修改。'}</p>
-        <div class="inline-form"><button class="ghost-button" type="button" data-quiz-back>上一步</button>
-        <button class="primary-button wide" type="button" data-quiz-start>開始 66 天</button></div></section>`;
-    }
-    return `<section class="panel"><div class="panel-head"><h2>建立計畫</h2><button class="text-button" type="button" data-quiz-cancel>取消</button></div>
-      <p class="question">想改善什麼？（可複選，建議 1–3 項）</p>${chips('goals', Object.entries(GOALS), quiz.goals)}
-      <p class="question">強度</p>${chips('level', LEVELS.map((l, i) => [i, l]), [quiz.level])}
-      <p class="question">哪幾天可以運動？</p>${chips('exercise', dayOptions, [...quiz.exercise])}
-      <p class="question">希望幾點起床、幾點上床？</p>
-      <div class="inline-form"><input id="quizWake" type="time" value="${quiz.wake}" aria-label="起床時間"><input id="quizBed" type="time" value="${quiz.bed}" aria-label="上床時間"></div>
-      <div class="inline-form"><button class="primary-button wide" type="button" data-quiz-next ${quiz.goals.length ? '' : 'disabled'}>產生計畫</button></div></section>`;
-  }
-
-  function buildPlan(q) {
-    return q.goals.flatMap(goal => TEMPLATES[goal].map(([icon, name, amounts, exerciseDays]) => ({
-      icon, on: true,
-      name: name.replace('{n}', amounts ? amounts[q.level] : '').replace('{bed}', q.bed).replace('{wake}', q.wake),
-      days: exerciseDays && q.exercise ? q.exercise : '0123456'
-    })));
   }
 
   const toggleChar = (text, c) => text.includes(c) ? text.replace(c, '') : [...text, c].sort().join('');
@@ -307,16 +563,12 @@ const Plus = (() => {
       editing.name = $('habitName').value;
       editing.days = toggleChar(editing.days, value);
     } else {
-      keepTimes();
-      if (name === 'level') quiz.level = value;
-      if (name === 'exercise') quiz.exercise = toggleChar(quiz.exercise, value);
-      if (name === 'goals') quiz.goals = quiz.goals.includes(value) ? quiz.goals.filter(g => g !== value) : [...quiz.goals, value];
+      keepPlanner();
+      planner.error = '';
+      if (name === 'mode') planner.mode = value;
+      if (name === 'goals') planner.goals = planner.goals.includes(value) ? planner.goals.filter(g => g !== value) : [...planner.goals, value];
     }
     renderPlan();
-  }
-  function keepTimes() {
-    quiz.wake = $('quizWake').value || quiz.wake;
-    quiz.bed = $('quizBed').value || quiz.bed;
   }
 
   /* ---------- 事件 ---------- */
@@ -334,9 +586,17 @@ const Plus = (() => {
     if (d.habit) return send({ action: 'toggleHabit', id: d.habit, date: data.today, done: b.getAttribute('aria-pressed') !== 'true' });
     if (d.task) return send({ action: 'toggleReset', task: d.task, date: data.today, done: b.getAttribute('aria-pressed') !== 'true' });
     if ('newTask' in d) { editingTask = { id: '', icon: '✨', name: '', xp: 10, target: '' }; renderPlan(); return $('taskName').focus(); }
+    if ('newDraft' in d || d.editDraft) {
+      keepPlanner();
+      const i = d.editDraft ? Number(d.editDraft) : planner.tasks.length;
+      editingTask = { icon: '✨', name: '', xp: 10, target: '', ...planner.tasks[i], draft: i };
+      renderPlan();
+      return $('taskName').focus();
+    }
     if (d.editTask) { editingTask = { ...data.resetTasks.find(t => t.id === d.editTask) }; renderPlan(); return $('taskName').focus(); }
-    if ('cancelTask' in d) { editingTask = null; return renderPlan(); }
+    if ('cancelTask' in d) { keepPlanner(); editingTask = null; return renderPlan(); }
     if ('deleteTask' in d) {
+      if (planner) { keepPlanner(); planner.tasks.splice(editingTask.draft, 1); editingTask = null; return renderPlan(); }
       if (!confirm(`確定要刪除「${editingTask.name}」嗎？`)) return;
       if (await send({ action: 'deleteResetTask', id: editingTask.id })) { editingTask = null; renderPlan(); }
       return;
@@ -353,21 +613,42 @@ const Plus = (() => {
     if (d.quick) return send({ action: 'addHealth', type: 'water', amount: Number(d.quick) });
     if (d.delHealth) return send({ action: 'deleteHealth', id: d.delHealth });
     if (d.chip) return onChip(d.chip, d.value);
-    if ('goPlan' in d || 'startQuiz' in d) {
-      quiz = { goals: [], level: '1', exercise: '135', wake: '07:00', bed: '23:00', result: null };
+    if ('goPlan' in d) {
+      planner = { step: 'paste', goals: [], pasted: '', problems: [], plan: null, tasks: [], mode: 'add', start: data.today, error: '' };
+      editingTask = null;
       renderPlan();
       return showTab('plan');
     }
-    if ('quizCancel' in d) { quiz = null; return renderPlan(); }
-    if ('quizNext' in d) { keepTimes(); quiz.result = buildPlan(quiz); return renderPlan(); }
-    if ('quizBack' in d) { quiz.result = null; return renderPlan(); }
-    if (d.pick) { const h = quiz.result[d.pick]; h.on = !h.on; return renderPlan(); }
-    if ('quizStart' in d) {
-      const habits = quiz.result.filter(h => h.on).map(({ icon, name, days }) => ({ icon, name, days }));
-      if (!habits.length) return showStatus('請至少選擇一個習慣', true);
-      if (await send({ action: 'startPlan', goals: quiz.goals, habits })) { quiz = null; renderPlan(); showTab('today'); }
-      return;
+    if ('planCancel' in d) { planner = null; editingTask = null; return renderPlan(); }
+    if (d.copy) return copyBox(d.copy);
+    if ('planTemplates' in d) { keepPlanner(); Object.assign(planner, { step: 'template', error: '' }); return renderPlan(); }
+    if ('planParse' in d) {
+      keepPlanner();
+      planner.error = planner.pasted.trim() ? '' : '請先貼上 AI 填好的計畫';
+      const { plan, tasks, problems } = planner.error ? { problems: [] } : parsePlan(planner.pasted);
+      planner.problems = problems;
+      if (planner.error || problems.length) {
+        renderPlan();
+        return document.querySelector('#view-plan [role="alert"]').scrollIntoView({ block: 'center' });
+      }
+      Object.assign(planner, { plan, tasks, step: 'draft' });
+      renderPlan();
+      return window.scrollTo(0, 0);
     }
+    if (d.site) {
+      const url = AI_SITES[d.site];
+      return liff.isInClient() ? liff.openWindow({ url, external: true }) : window.open(url, '_blank', 'noopener');
+    }
+    if ('planTemplate' in d) {
+      keepPlanner();
+      planner.tasks = planner.goals.flatMap(g => TEMPLATES[g]).map(([icon, name, xp, target]) => ({ icon, name, xp, target }));
+      planner.plan = null;
+      planner.step = 'draft';
+      planner.error = '';
+      return renderPlan();
+    }
+    if ('planBack' in d) { keepPlanner(); Object.assign(planner, { step: planner.step === 'draft' && !planner.plan ? 'template' : 'paste', error: '' }); editingTask = null; return renderPlan(); }
+    if ('planApply' in d) return applyPlan();
     if ('newHabit' in d) { editing = { id: '', name: '', icon: '✨', days: '0123456' }; renderPlan(); return $('habitName').focus(); }
     if (d.editHabit) { editing = { ...data.habits.find(h => h.id === d.editHabit) }; renderPlan(); return $('habitName').focus(); }
     if ('cancelEdit' in d) { editing = null; return renderPlan(); }
@@ -389,10 +670,14 @@ const Plus = (() => {
       if (await send({ action: 'saveHabit', habit: { id, name, icon, days } })) { editing = null; renderPlan(); }
     } else if (form.id === 'taskForm') {
       event.preventDefault();
-      Object.assign(editingTask, {
-        icon: $('taskIcon').value.trim(), name: $('taskName').value.trim(),
-        xp: Number($('taskXp').value), target: $('taskTarget').value.trim()
-      });
+      readTaskForm();
+      if (planner) {
+        const { draft, ...task } = editingTask;
+        keepPlanner();
+        planner.tasks[draft] = task;
+        editingTask = null;
+        return renderPlan();
+      }
       if (await send({ action: 'saveResetTask', task: editingTask })) { editingTask = null; renderPlan(); }
     } else if (form.id === 'resetForm') {
       event.preventDefault();

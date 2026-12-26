@@ -71,12 +71,28 @@ button.row { border-width: 1px 0 0; background: none; font: inherit; color: inhe
   flex: 1; min-width: 0; height: 44px; border: 1px solid var(--line); border-radius: 12px;
   padding: 0 12px; font: inherit; font-size: 16px; background: #f8fafc; color: var(--ink);
 }
-textarea#taskTarget {
+#view-plan textarea {
   width: 100%; margin-top: 8px; border: 1px solid var(--line); border-radius: 12px; resize: vertical;
   padding: 10px 12px; font: inherit; font-size: 16px; background: #f8fafc; color: var(--ink);
 }
 .inline-form #taskIcon { flex: 0 0 52px; text-align: center; padding: 0; }
 .inline-form #taskXp { flex: 0 0 72px; }
+.lines { white-space: pre-line; line-height: 1.6; }
+.row-main:has(.lines) { padding: 8px 0; }
+.hint.error { color: #b91c1c; font-weight: 700; }
+.wide + .wide { margin-top: 8px; }
+.steps { font-size: 13px; line-height: 1.8; margin: 4px 0 10px; padding-left: 20px; }
+.milestone { font-size: 13px; line-height: 1.6; margin: 0 0 8px; padding: 10px 12px; border-radius: 12px; background: #f5f3ff; }
+.milestone b { display: block; color: var(--purple-dark); }
+.problems { margin: 14px 0; padding: 12px; border: 1px solid #fecaca; border-radius: 12px; background: #fef2f2; }
+.problems ul { font-size: 13px; line-height: 1.6; margin: 6px 0 12px; padding-left: 20px; overflow-wrap: anywhere; }
+.roadmap { list-style: none; margin: 4px 0 8px; padding: 0; font-size: 13px; line-height: 1.6; }
+.roadmap li { display: flex; gap: 10px; padding: 5px 8px; border-radius: 8px; }
+.roadmap b { flex: 0 0 60px; }
+.roadmap .stage { color: var(--purple-dark); font-weight: 700; padding-top: 10px; }
+.roadmap .now { background: #ede9fe; }
+details { margin-top: 8px; }
+details summary { font-size: 12px; color: var(--muted); min-height: 32px; cursor: pointer; }
 .week { display: flex; gap: 6px; height: 74px; align-items: flex-end; margin-top: 10px; }
 .week div { flex: 1; text-align: center; font-size: 11px; color: var(--muted); }
 .week i { display: block; background: #a5b4fc; border-radius: 5px; margin-bottom: 4px; min-height: 3px; }
