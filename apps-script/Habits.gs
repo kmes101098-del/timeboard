@@ -14,7 +14,8 @@ const PLUS = {
     Habits: ['ID', 'LineUserId', 'Name', 'Icon', 'Days', 'StartDate', 'Active'],
     XpEvents: ['LineUserId', 'Key', 'Date', 'Amount', 'Status'],
     Profiles: ['LineUserId', 'PlanStart', 'HardMode', 'SettledTo', 'Goals'],
-    HealthLogs: ['ID', 'LineUserId', 'Date', 'Type', 'Amount', 'Label']
+    HealthLogs: ['ID', 'LineUserId', 'Date', 'Type', 'Amount', 'Label'],
+    ResetTasks: ['ID', 'LineUserId', 'Icon', 'Name', 'Xp', 'Target', 'StartDate', 'Active']
   }
 };
 
@@ -112,6 +113,14 @@ const PLUS_ACTIONS = {
     plusUpdate_('Profiles', profile);
   },
 
+  // Life Reset，見 Reset.gs
+  startReset: function (userId, p, today) { startReset_(userId, p, today); },
+  saveResetTask: function (userId, p, today) { saveResetTask_(userId, p, today); },
+  deleteResetTask: function (userId, p, today) { deleteResetTask_(userId, p, today); },
+  toggleReset: function (userId, p, today) { toggleReset_(userId, p, today); },
+  setShield: function (userId, p, today) { setShield_(userId, p, today); },
+  makeupReset: function (userId, p, today) { makeupReset_(userId, p, today); },
+
   addHealth: function (userId, p, today) {
     const limits = { water: 5000, exercise: 1440, meal: 10000 };
     if (!limits[p.type]) throw new Error('未知的紀錄類型');
@@ -155,10 +164,16 @@ function getPlusData_(userId, today) {
       return { id: r.ID, date: r.Date, type: r.Type, amount: Number(r.Amount), label: r.Label };
     });
 
+  const resetTasks = resetTasks_(userId);
+  const reset = getResetData_(profile, resetTasks, events, today);
   return {
     today: today,
     xp: xp,
-    streak: streak_(events, habits),
+    streak: reset && reset.active ? reset.streak : streak_(events, habits),
+    reset: reset,
+    resetTasks: resetTasks.map(function (t) {
+      return { id: t.ID, icon: t.Icon, name: t.Name, xp: Number(t.Xp), target: t.Target };
+    }),
     hardMode: profile.HardMode === '1',
     planStart: profile.PlanStart,
     planDay: profile.PlanStart ? plusDayDiff_(profile.PlanStart, today) + 1 : 0,
@@ -189,10 +204,17 @@ function settleDays_(userId, today) {
   const habits = activeHabits_(userId);
   const keys = {};
   plusRows_('XpEvents', userId).forEach(function (e) { keys[e.Key] = true; });
+  const resetTasks = isReset_(profile) ? resetTasks_(userId) : [];
   const rows = [];
   for (let d = plusAddDays_(profile.SettledTo, 1); d <= yesterday; d = plusAddDays_(d, 1)) {
+    if (keys['day:' + d]) continue;
+    if (inReset_(profile, d)) {
+      const settled = settleReset_(profile, d, resetTasks, keys);
+      if (settled) rows.push(Object.assign({ LineUserId: userId, Key: 'day:' + d, Date: d }, settled));
+      continue;
+    }
     const due = habits.filter(function (h) { return isScheduled_(h, d); });
-    if (!due.length || keys['day:' + d]) continue;
+    if (!due.length) continue;
     const missed = due.filter(function (h) { return !keys[habitKey_(h.ID, d)]; }).length;
     rows.push({
       LineUserId: userId, Key: 'day:' + d, Date: d,
