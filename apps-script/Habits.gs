@@ -15,7 +15,8 @@ const PLUS = {
     XpEvents: ['LineUserId', 'Key', 'Date', 'Amount', 'Status'],
     Profiles: ['LineUserId', 'PlanStart', 'HardMode', 'SettledTo', 'Goals'],
     HealthLogs: ['ID', 'LineUserId', 'Date', 'Type', 'Amount', 'Label'],
-    ResetTasks: ['ID', 'LineUserId', 'Icon', 'Name', 'Xp', 'Target', 'StartDate', 'Active']
+    ResetTasks: ['ID', 'LineUserId', 'Icon', 'Name', 'Xp', 'Target', 'StartDate', 'Active'],
+    ResetPlans: ['ID', 'LineUserId', 'Name', 'Goal', 'Stages', 'Milestones', 'Active']
   }
 };
 
@@ -117,6 +118,7 @@ const PLUS_ACTIONS = {
   startReset: function (userId, p, today) { startReset_(userId, p, today); },
   saveResetTask: function (userId, p, today) { saveResetTask_(userId, p, today); },
   deleteResetTask: function (userId, p, today) { deleteResetTask_(userId, p, today); },
+  applyPlan: function (userId, p, today) { applyPlan_(userId, p, today); },
   toggleReset: function (userId, p, today) { toggleReset_(userId, p, today); },
   setShield: function (userId, p, today) { setShield_(userId, p, today); },
   makeupReset: function (userId, p, today) { makeupReset_(userId, p, today); },

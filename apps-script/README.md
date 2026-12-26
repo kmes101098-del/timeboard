@@ -48,7 +48,7 @@ const tagInfo = n.Tags ? ' #' + String(n.Tags).split(',').join(' #') : '';
 「部署 → 管理部署作業 → 編輯（鉛筆）→ 版本選『新版本』→ 部署」。請**不要**選「新增部署作業」，否則網址會改變，LINE Webhook 和前端都會失效。
 
 ## 5. 確認
-開啟 TimeBoard，「計畫」分頁應出現「回答問題，建立計畫」。`Habits`、`XpEvents`、`Profiles`、`HealthLogs` 四個工作表會自動建立，請勿手動更改欄位順序。
+開啟 TimeBoard，「計畫」分頁應出現「規劃任務」。`Habits`、`XpEvents`、`Profiles`、`HealthLogs` 四個工作表會自動建立，請勿手動更改欄位順序。
 
 ## 規則
 - 習慣完成 +10 XP；便條完成得到當下的緊急分數（1–10 XP）；取消完成會扣回。
@@ -73,3 +73,13 @@ const tagInfo = n.Tags ? ' #' + String(n.Tags).split(',').join(' #') : '';
 - 免戰共 4 次：不扣 XP、不中斷連續天數，過去的日子也能補用。
 - 從第 N 級升級需要 N × 100 XP；階級為 E、D（3 級）、C（5）、B（7）、A（10）、S（12）。
 - 便條與額外習慣的 XP 會計入同一個總分，但不影響達標與連續天數。
+
+## 規劃任務
+
+「計畫 → 開始規劃」有兩種方式，都會先產生草稿，按「開始」或「套用」後才寫入試算表：
+- **交給 AI：** 使用者複製固定格式的模板，貼到 ChatGPT、Claude 或 Gemini 填寫，再把整份計畫貼回來。TimeBoard 逐欄檢查；不符合時列出問題並提供修正詞，全部符合才產生草稿。TimeBoard 不會呼叫 AI，也不需要 API 金鑰。
+- **範本：** 依點選的目標帶入，內容在 `plus.js` 的 `TEMPLATES`。
+
+模板在 `plus.js` 的 `PLAN_TEMPLATE`，檢查規則在 `parsePlan`，兩邊要一起修改。計畫名稱、目標、階段與每週里程碑存在 `ResetPlans` 工作表（自動建立），一樣只有本人看得到。
+
+部署時請先更新後端（`Habits.gs`、`Reset.gs`），再更新前端。

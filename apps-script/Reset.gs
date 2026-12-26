@@ -3,6 +3,7 @@
  * 任務內容存在試算表的 ResetTasks 工作表，不寫在程式裡，因為這份程式是公開的。
  *
  * ResetTasks.Target 是每日目標，格式見 resetTarget_。
+ * ResetPlans 是計畫名稱、目標、階段與里程碑（選用）；Stages 每行一個階段，Milestones 每行一週。
  * Profiles.Goals 為 RESET.MODE 代表正在使用本系統，PlanStart 是第 1 天。
  * XpEvents 的 Key：
  *   reset:<任務>:<日期>   完成任務
@@ -18,7 +19,9 @@ const RESET = {
   PENALTY_RATE: 0.5,  // 漏做扣該任務 XP 的比例
   SHIELDS: 4,         // 免戰次數
   MAX_TASKS: 15,
-  STAGES: ['覺醒', '覺醒', '覺醒', '強化', '強化', '強化', '突破', '突破', '突破', '最終戰'] // 第 1–10 週
+  WEEKS: 10,
+  STAGE_WEEKS: 3,     // 每個階段 3 週，最後一個階段是第 10 週
+  STAGES: ['覺醒', '強化', '突破', '最終戰'] // 計畫沒有自訂階段時使用
 };
 
 function isReset_(profile) { return profile.Goals === RESET.MODE && Boolean(profile.PlanStart); }
@@ -70,12 +73,17 @@ function settleReset_(profile, date, tasks, keys) {
   };
 }
 
-function startReset_(userId, p, today) {
-  const start = String(p.start || '');
+function checkResetStart_(value, today) {
+  const start = String(value || '');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || isNaN(Date.parse(start)) || plusAddDays_(start, 0) !== start) {
     throw new Error('請選擇開始日期');
   }
   if (start < today || start > plusAddDays_(today, 60)) throw new Error('開始日期必須在今天起 60 天內');
+  return start;
+}
+
+function startReset_(userId, p, today) {
+  const start = checkResetStart_(p.start, today);
   if (!resetTasks_(userId).length) throw new Error('請先新增至少一個任務');
   const profile = getProfile_(userId, today);
   profile.PlanStart = start;
@@ -115,25 +123,82 @@ function findResetTask_(userId, id) {
   return task;
 }
 
-function saveResetTask_(userId, p, today) {
-  const t = p.task || {};
+function cleanResetTask_(t) {
   const fields = {
-    Icon: plusText_(t.icon, 8) || '✨',
-    Name: plusText_(t.name, 30),
-    Xp: Math.round(Number(t.xp) || 0),
-    Target: plusText_(t.target, 600)
+    Icon: plusText_(t && t.icon, 8) || '✨',
+    Name: plusText_(t && t.name, 30),
+    Xp: Math.round(Number(t && t.xp) || 0),
+    Target: plusText_(t && t.target, 600)
   };
   if (!fields.Name) throw new Error('請輸入任務名稱');
   if (fields.Xp < 1 || fields.Xp > 100) throw new Error('XP 必須是 1 到 100');
   if (!fields.Target) throw new Error('請輸入每日目標');
-  if (t.id) {
-    plusUpdate_('ResetTasks', Object.assign(findResetTask_(userId, t.id), fields));
+  return fields;
+}
+
+function addResetTasks_(userId, list, today) {
+  plusAppend_('ResetTasks', list.map(function (fields) {
+    return Object.assign({ ID: Utilities.getUuid(), LineUserId: userId, StartDate: today, Active: '1' }, fields);
+  }));
+}
+
+function saveResetTask_(userId, p, today) {
+  const fields = cleanResetTask_(p.task);
+  if (p.task.id) {
+    plusUpdate_('ResetTasks', Object.assign(findResetTask_(userId, p.task.id), fields));
   } else {
     if (resetTasks_(userId).length >= RESET.MAX_TASKS) throw new Error('任務最多 ' + RESET.MAX_TASKS + ' 個');
-    plusAppend_('ResetTasks', [Object.assign({
-      ID: Utilities.getUuid(), LineUserId: userId, StartDate: today, Active: '1'
-    }, fields)]);
+    addResetTasks_(userId, [fields], today);
   }
+  syncResetBonus_(userId, today);
+}
+
+/** 每位使用者最多一筆使用中的計畫資訊；沒有時回傳 null */
+function resetPlan_(userId) {
+  return plusRows_('ResetPlans', userId).find(function (r) { return r.Active === '1'; }) || null;
+}
+
+function cleanResetPlan_(p) {
+  const list = function (items, count, max, label) {
+    const values = (Array.isArray(items) ? items : []).map(function (x) {
+      return plusText_(x, max).replace(/\s+/g, ' ');
+    });
+    if (values.length !== count || values.some(function (x) { return !x; })) throw new Error('計畫需要 ' + count + ' 個' + label);
+    return values.join('\n');
+  };
+  const fields = {
+    Name: plusText_(p.name, 30),
+    Goal: plusText_(p.goal, 100),
+    Stages: list(p.stages, RESET.STAGES.length, 12, '階段'),
+    Milestones: list(p.milestones, RESET.WEEKS, 60, '每週里程碑')
+  };
+  if (!fields.Name || !fields.Goal) throw new Error('請填寫計畫名稱與目標');
+  return fields;
+}
+
+/** 套用規劃草稿。全部檢查通過才寫入，避免只套用一半 */
+function applyPlan_(userId, p, today) {
+  const fields = (Array.isArray(p.tasks) ? p.tasks : []).map(cleanResetTask_);
+  if (!fields.length) throw new Error('請至少保留一個任務');
+  const plan = p.plan ? cleanResetPlan_(p.plan) : null;
+  const existing = resetTasks_(userId);
+  if (fields.length + (p.replace ? 0 : existing.length) > RESET.MAX_TASKS) throw new Error('任務最多 ' + RESET.MAX_TASKS + ' 個');
+  if (p.start) checkResetStart_(p.start, today);
+  else if (!isReset_(getProfile_(userId, today))) throw new Error('請選擇開始日期');
+
+  if (p.replace) {
+    existing.forEach(function (task) {
+      task.Active = '0';
+      plusUpdate_('ResetTasks', task);
+      removeXp_(userId, resetKey_(task.ID, today));
+    });
+  }
+  // 新計畫取代舊的計畫資訊；整組換成範本時，舊名稱與里程碑也不再適用
+  const oldPlan = plan || p.replace ? resetPlan_(userId) : null;
+  if (oldPlan) plusUpdate_('ResetPlans', Object.assign(oldPlan, { Active: '0' }));
+  if (plan) plusAppend_('ResetPlans', [Object.assign({ ID: Utilities.getUuid(), LineUserId: userId, Active: '1' }, plan)]);
+  addResetTasks_(userId, fields, today);
+  if (p.start) startReset_(userId, p, today);
   syncResetBonus_(userId, today);
 }
 
@@ -224,12 +289,16 @@ function getResetData_(profile, tasks, events, today) {
   }
 
   const current = resetDay_(profile, date, tasks, keys);
+  const week = Math.floor((shown - 1) / 7) + 1;
+  const plan = resetPlan_(profile.LineUserId);
+  const stages = plan ? plan.Stages.split('\n') : RESET.STAGES;
   return {
     start: start,
     day: day,
     date: date,
-    week: Math.floor((shown - 1) / 7) + 1,
-    stage: RESET.STAGES[Math.floor((shown - 1) / 7)],
+    week: week,
+    stage: stages[Math.floor((week - 1) / RESET.STAGE_WEEKS)],
+    plan: plan && { name: plan.Name, goal: plan.Goal, stages: stages, milestones: plan.Milestones.split('\n') },
     active: inReset_(profile, today),
     tasks: current.due.map(function (t) {
       return {
