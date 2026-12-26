@@ -345,6 +345,7 @@ body {
   .modal-card { border-radius: 25px 25px 0 0; padding-bottom: calc(17px + env(safe-area-inset-bottom)); }
 }
   </style>
+  <link rel="stylesheet" href="plus.css">
 </head>
 <body>
   <div class="app-shell">
@@ -362,6 +363,11 @@ body {
 </header>
 
     <main>
+      <div id="status" class="status" role="status"></div>
+      <div id="view-today"></div>
+      <div id="view-health" class="hidden"></div>
+      <div id="view-plan" class="hidden"></div>
+      <div id="view-notes" class="hidden">
       <section class="summary-grid" aria-label="摘要">
         <div class="summary-card primary"><span>今日待辦</span><strong id="todayCount">0</strong></div>
         <div class="summary-card"><span>未完成</span><strong id="openCount">0</strong></div>
@@ -378,10 +384,17 @@ body {
         <div id="urgentChipsContainer" class="urgent-chips-container"></div>
       </div>
 
-      <div id="status" class="status" role="status"></div>
       <section id="notesContainer" class="notes-container"></section>
+      </div>
     </main>
   </div>
+
+  <nav id="tabBar" class="tab-bar" role="tablist" aria-label="主選單">
+    <button type="button" role="tab" data-tab="today" aria-selected="true"><span aria-hidden="true">☀️</span>今天</button>
+    <button type="button" role="tab" data-tab="notes" aria-selected="false"><span aria-hidden="true">📌</span>便條</button>
+    <button type="button" role="tab" data-tab="health" aria-selected="false"><span aria-hidden="true">📈</span>紀錄</button>
+    <button type="button" role="tab" data-tab="plan" aria-selected="false"><span aria-hidden="true">🎯</span>計畫</button>
+  </nav>
 
   <div id="noteModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
     <div class="modal-card">
@@ -432,8 +445,12 @@ body {
   const state = { userId: '', notes: [], tags: [], activeTag: '', search: '', editingId: '' };
 
   async function callApi(data) {
-    const url = API_URL + '?payload=' + encodeURIComponent(JSON.stringify(data));
-    const response = await fetch(url, { method: 'GET' });
+    // 用 POST 傳送，避免登入憑證出現在網址中；text/plain 可免除 Apps Script 不支援的預檢請求
+    const response = await fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ ...data, userId: state.userId, accessToken: liff.getAccessToken() })
+    });
     const text = await response.text();
     let res;
     try {
@@ -441,6 +458,13 @@ body {
     } catch (e) {
       throw new Error('API 回傳格式錯誤：' + text.substring(0, 200));
     }
+    // 憑證過期時自動重新登入；只試一次，避免設定錯誤時無限重新導向
+    if (res && res.code === 'AUTH' && !liff.isInClient() && !sessionStorage.getItem('relogin')) {
+      sessionStorage.setItem('relogin', '1');
+      liff.logout();
+      liff.login();
+    }
+    if (res && res.ok) sessionStorage.removeItem('relogin');
     if (res && res.error) throw new Error(res.error);
     return res;
   }
@@ -486,6 +510,7 @@ body {
       state.notes = (data.notes || []).map(normalizeNote);
       state.tags = data.tags || [];
       render(); 
+      Plus.setData(data.plus);
       showStatus('已同步'); 
       setTimeout(() => showStatus(''), 1200);
     } catch (error) { 
@@ -790,7 +815,8 @@ body {
   document.getElementById('closeButton').onclick = () => { if (liff.isInClient()) liff.closeWindow(); else window.close(); };
   document.getElementById('noteModal').onclick = e => { if (e.target.id === 'noteModal') closeModal(); };
   
-  init();
 </script>
+<script src="plus.js"></script>
+<script>init();</script>
 </body>
 </html>
