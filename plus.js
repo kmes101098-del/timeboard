@@ -7,13 +7,22 @@ const Plus = (() => {
     health: '身體健康', fitness: '運動習慣', study: '學習成長',
     focus: '專注自律', sleep: '改善睡眠', mind: '穩定情緒'
   };
+  // 任務難度與獎勵，由低到高。試算表只存 XP，難度由 XP 對應回來
+  const DIFFICULTIES = [
+    { name: '簡單', xp: 10, css: 'easy' }, { name: '普通', xp: 15, css: 'normal' },
+    { name: '困難', xp: 30, css: 'hard' }, { name: '史詩', xp: 50, css: 'epic' }
+  ];
+  /** 以前自訂的分數（例如 20）歸到不超過它的最高難度，獎勵維持原分數 */
+  const difficultyOf = xp => DIFFICULTIES.findLast(d => xp >= d.xp) || DIFFICULTIES[0];
+  const difficultyBadge = xp => `<i class="difficulty ${difficultyOf(xp).css}">${difficultyOf(xp).name}</i>`;
+
   // 不用 AI 時的起點，格式與每日任務設定相同
   const TEMPLATES = {
     health: [['💧', '喝水', 10, '喝水 {1200, 1400, 1600, 1800, 2000} ml'], ['🥗', '蔬菜', 10, '吃蔬菜 {1, 1, 2, 2, 3} 份']],
     fitness: [['🏃', '運動', 30, '一三五：運動 {10, 15, 20, 25, 30} 分鐘\n日：伸展 10 分鐘']],
-    study: [['📖', '閱讀', 15, '閱讀 {5, 8, 10, 12, 15} 頁'], ['✏️', '學習', 25, '一二三四五：學習 {15, 20, 25, 30, 40} 分鐘']],
-    focus: [['🎯', '專注', 25, '一二三四五：不分心專注 {25, 25, 50, 50, 75} 分鐘']],
-    sleep: [['🌙', '早睡', 20, '{23:45, 23:30, 23:15, 23:00} 前上床']],
+    study: [['📖', '閱讀', 15, '閱讀 {5, 8, 10, 12, 15} 頁'], ['✏️', '學習', 30, '一二三四五：學習 {15, 20, 25, 30, 40} 分鐘']],
+    focus: [['🎯', '專注', 30, '一二三四五：不分心專注 {25, 25, 50, 50, 75} 分鐘']],
+    sleep: [['🌙', '早睡', 15, '{23:45, 23:30, 23:15, 23:00} 前上床']],
     mind: [['🧘', '冥想', 15, '冥想 {3, 5, 8, 10} 分鐘']]
   };
   const AI_SITES = { ChatGPT: 'https://chatgpt.com/', Claude: 'https://claude.ai/new', Gemini: 'https://gemini.google.com/app' };
@@ -38,7 +47,7 @@ const Plus = (() => {
 
 任務：（名稱，12 字以內）
 圖示：（一個表情符號）
-XP：（5 到 40 的整數）
+難度：（簡單、普通、困難、史詩 選一個）
 星期：（每天，或要做的日子，例如 一三五）
 內容：（當天要做的事，會逐週變動的數字寫成 {n}）
 每週：（第 1 到 10 週的 {n}，共 10 個數字，用逗號分隔；沒有 {n} 就寫 無）
@@ -46,21 +55,21 @@ XP：（5 到 40 的整數）
 
   const PLAN_RULES = `格式規定：
 - 每個欄位各占一行，欄位名稱、順序都不要更改，也不要新增欄位。括號內是說明，請換成實際內容。
-- 每個任務都要有「任務、圖示、XP、星期、內容、每週」六行；多個任務就重複這六行，任務之間空一行。
+- 每個任務都要有「任務、圖示、難度、星期、內容、每週」六行；多個任務就重複這六行，任務之間空一行。
 - 同一件事在不同日子的做法不同時，請拆成兩個任務。
 - 「每週」只能填數字或時間（例如 23:30），單位寫在「內容」裡。
 
 任務範例：
 任務：跑走訓練
 圖示：🏃
-XP：30
+難度：困難
 星期：一三五
 內容：跑走交替 {n} 分鐘
 每週：10,12,14,16,18,20,22,24,26,28
 
 任務：伸展
 圖示：🧘
-XP：10
+難度：簡單
 星期：每天
 內容：伸展 5 分鐘
 每週：無`;
@@ -72,7 +81,11 @@ XP：10
 規劃原則：
 - 3 到 8 個任務，具體、能明確判斷有沒有完成，每天的總時間不超過我可用的時間。
 - 第 1 週要很容易做到，之後逐週小幅增加；運動要安排休息或輕鬆的日子。
-- 每天的 XP 合計約 100，越費力的任務分數越高。
+- 依我目前的程度判斷難度，越難獎勵越高，請不要全部都給高難度：
+  簡單（10 XP）：10 分鐘內、幾乎不費力。
+  普通（15 XP）：10 到 25 分鐘，需要一點專注或體力。
+  困難（30 XP）：超過 25 分鐘，或很費力、很需要意志力。
+  史詩（50 XP）：整個計畫最艱難的關鍵任務，最多 1 個，而且每週最多排 2 天。
 - 有傷病時避開相關動作，不要建議極端節食或取代醫療。
 
 最後的計畫請放在同一個程式碼區塊，完全照這個模板：
@@ -191,7 +204,7 @@ ${PLAN_RULES}`;
     const rows = r.tasks.map(t => `
       <button class="row ${t.done ? 'done' : ''}" type="button" data-task="${t.id}" aria-pressed="${t.done}" ${r.active ? '' : 'disabled'}>
         <span class="tick" aria-hidden="true">✓</span>
-        <span class="row-main">${t.icon} ${escapeHtml(t.name)}<small>${escapeHtml(t.target)}</small></span>
+        <span class="row-main">${t.icon} ${escapeHtml(t.name)}${difficultyBadge(t.xp)}<small>${escapeHtml(t.target)}</small></span>
         <span class="row-side">+${t.xp} XP</span>
       </button>`).join('');
     const penalties = r.penalties.slice().reverse().map(p => `
@@ -305,7 +318,7 @@ ${PLAN_RULES}`;
 
   function resetTasksPanel() {
     const rows = data.resetTasks.map(x => `
-      <div class="row"><span class="row-main">${escapeHtml(x.icon)} ${escapeHtml(x.name)}<small>${x.xp} XP</small></span>
+      <div class="row"><span class="row-main">${escapeHtml(x.icon)} ${escapeHtml(x.name)}${difficultyBadge(x.xp)}<small>${x.xp} XP</small></span>
         <button class="text-button" type="button" data-edit-task="${escapeAttr(x.id)}">編輯</button></div>`).join('');
     const editor = editingTask ? taskEditor() : '<button class="text-button" type="button" data-new-task>＋ 新增任務</button>';
     return `<section class="panel"><div class="panel-head"><h2>每日任務設定</h2><span>${data.resetTasks.length} 項</span></div>
@@ -319,8 +332,9 @@ ${PLAN_RULES}`;
     return `<form id="taskForm">
         <p class="question">${isNew ? '新增任務' : '編輯任務'}</p>
         <div class="inline-form task-fields"><input id="taskIcon" maxlength="8" value="${escapeAttr(t.icon)}" aria-label="圖示">
-          <input id="taskName" maxlength="30" value="${escapeAttr(t.name)}" placeholder="名稱，例如：體能" aria-label="任務名稱" required>
-          <input id="taskXp" type="number" inputmode="numeric" min="1" max="100" value="${t.xp}" aria-label="XP" required></div>
+          <input id="taskName" maxlength="30" value="${escapeAttr(t.name)}" placeholder="名稱，例如：體能" aria-label="任務名稱" required></div>
+        <p class="question">難度（越難獎勵越高${data.hardMode || planner ? '，困難模式下漏做也扣越多' : ''}）</p>
+        ${chips('difficulty', DIFFICULTIES.map(x => [x.xp, `${x.name} +${x.xp}`]), [String(t.xp)])}
         <textarea id="taskTarget" rows="4" maxlength="600" placeholder="每日目標，例如：走路 20 分鐘" aria-label="每日目標" required>${escapeHtml(t.target)}</textarea>
         <p class="hint">每行一項。只在某幾天做，開頭寫「一三五：」。每週遞增用大括號，例如「一三五：走路 {10, 15, 20} 分鐘」代表第 1、2、3 週，之後沿用最後一個數字。</p>
         <div class="inline-form">
@@ -370,7 +384,7 @@ ${PLAN_RULES}`;
     }
 
     const rows = p.tasks.map((t, i) => editingTask?.draft === i ? taskEditor() : `
-      <div class="row"><span class="row-main">${escapeHtml(t.icon)} ${escapeHtml(t.name)}<small class="lines">${escapeHtml(shortTarget(t.target))}</small></span>
+      <div class="row"><span class="row-main">${escapeHtml(t.icon)} ${escapeHtml(t.name)}${difficultyBadge(t.xp)}<small class="lines">${escapeHtml(shortTarget(t.target))}</small></span>
         <span class="row-side">${t.xp} XP</span>
         <button class="text-button" type="button" data-edit-draft="${i}">編輯</button></div>`).join('');
     const adding = editingTask && editingTask.draft === p.tasks.length;
@@ -413,7 +427,7 @@ ${PLAN_RULES}`;
   function readTaskForm() {
     Object.assign(editingTask, {
       icon: $('taskIcon').value.trim(), name: $('taskName').value.trim(),
-      xp: Number($('taskXp').value), target: $('taskTarget').value.trim()
+      target: $('taskTarget').value.trim()
     });
   }
 
@@ -447,7 +461,7 @@ ${PLAN_RULES}`;
     const length = lines.slice(from).indexOf('【計畫結束】');
     if (length < 0) return fail('找不到【計畫結束】，計畫可能沒有輸出完整或沒有複製完整');
 
-    const TASK_KEYS = ['任務', '圖示', 'XP', '星期', '內容', '每週'];
+    const TASK_KEYS = ['任務', '圖示', '難度', '星期', '內容', '每週'];
     const weekKeys = Array.from({ length: 10 }, (_, i) => `第${i + 1}週`);
     const stageKeys = [1, 2, 3, 4].map(n => `階段${n}`);
     const planKeys = ['計畫名稱', '計畫目標', ...stageKeys, ...weekKeys];
@@ -456,7 +470,7 @@ ${PLAN_RULES}`;
     for (const line of lines.slice(from + 1, from + length)) {
       if (!line || /^[-—=_]+$/.test(line)) continue;
       const m = line.match(/^([^：:]{1,12})[：:]\s*(.*)$/);
-      const key = m && m[1].replace(/\s/g, '').replace(/周/g, '週').replace(/^xp$/i, 'XP')
+      const key = m && m[1].replace(/\s/g, '').replace(/周/g, '週')
         .replace(/^任務\d+$/, '任務').replace(/^(第\d+週)里程碑$/, '$1');
       const isTask = TASK_KEYS.includes(key);
       if (!isTask && !planKeys.includes(key)) { problems.push(`看不懂這一行：「${line.slice(0, 40)}」`); continue; }
@@ -485,9 +499,10 @@ ${PLAN_RULES}`;
     if (blocks.length > 15) problems.push(`任務有 ${blocks.length} 個，最多 15 個`);
     const tasks = blocks.map((b, i) => {
       const where = `第 ${i + 1} 個任務${b['任務'] ? `（${b['任務'].slice(0, 12)}）` : ''}`;
-      const [name, icon, xpText, daysText, content, weekly] = [30, 20, 20, 40, 100, 200].map((max, k) => read(b, TASK_KEYS[k], max, where));
-      const xp = Number((xpText.match(/^\+?(\d+)\s*(?:XP)?$/i) || [])[1]);
-      if (xpText && !(xp >= 1 && xp <= 100)) problems.push(`${where}「XP」要是 1 到 100 的整數，目前是「${xpText}」`);
+      const [name, icon, level, daysText, content, weekly] = [30, 20, 20, 40, 100, 200].map((max, k) => read(b, TASK_KEYS[k], max, where));
+      // 容許「困難（30 XP）」，分數一律以難度為準
+      const difficulty = DIFFICULTIES.find(d => d.name === level.replace(/\s*[（(].*$/, ''));
+      if (level && !difficulty) problems.push(`${where}「難度」要從「${DIFFICULTIES.map(d => d.name).join('、')}」選一個，目前是「${level}」`);
       const days = parseDays(daysText);
       if (daysText && days === null) problems.push(`${where}「星期」要寫「每天」或「一三五」這樣的日子，目前是「${daysText}」`);
 
@@ -502,7 +517,7 @@ ${PLAN_RULES}`;
         if (values.some(v => !/^\d+(\.\d+)?$|^\d{1,2}:\d{2}$/.test(v))) problems.push(`${where}「每週」只能填數字或時間，單位請寫在「內容」`);
       }
       return {
-        icon: icon.length > 8 ? '✨' : icon, name, xp,
+        icon: icon.length > 8 ? '✨' : icon, name, xp: difficulty?.xp,
         target: (days ? `${days}：` : '') + body.replace(/\{n\}/g, `{${values.join(', ')}}`)
       };
     });
@@ -562,6 +577,10 @@ ${PLAN_RULES}`;
     if (name === 'days') {
       editing.name = $('habitName').value;
       editing.days = toggleChar(editing.days, value);
+    } else if (name === 'difficulty') {
+      keepPlanner();
+      readTaskForm();
+      editingTask.xp = Number(value);
     } else {
       keepPlanner();
       planner.error = '';
