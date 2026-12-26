@@ -39,7 +39,9 @@ function resetKey_(kind, date) { return 'reset:' + kind + ':' + date; }
  * 任務當天的目標文字；空字串代表當天沒有排定。
  * Target 每行一項：可用「一三五：」指定星期，沒寫就是每天；{2, 2.2, 2.4} 依週次取值，超過就沿用最後一個。
  */
-function resetTarget_(task, day, date) {
+function resetTarget_(task, day, date) { return resetLines_(task, day, date).join('、'); }
+
+function resetLines_(task, day, date) {
   const weekday = '日一二三四五六'.charAt(new Date(date + 'T00:00:00Z').getUTCDay());
   const week = Math.floor((day - 1) / 7);
   return task.Target.split(/\r?\n/).map(function (line) {
@@ -49,7 +51,7 @@ function resetTarget_(task, day, date) {
       const values = list.split(/[,，]/);
       return values[Math.min(week, values.length - 1)].trim();
     });
-  }).filter(Boolean).join('、');
+  }).filter(Boolean);
 }
 
 /** 某一天排定的任務、漏做的任務，以及是否達標 */
@@ -97,9 +99,13 @@ function toggleReset_(userId, p, today) {
   if (!inReset_(getProfile_(userId, today), today)) throw new Error('今天不在 66 天計畫內');
   const task = findResetTask_(userId, p.task);
   const key = resetKey_(task.ID, today);
+  const day = plusDayDiff_(getProfile_(userId, today).PlanStart, today) + 1;
   if (!p.done) removeXp_(userId, key);
-  else if (!resetTarget_(task, 1, today)) throw new Error('今天沒有排定這個任務');
-  else addXp_(userId, key, today, Number(task.Xp));
+  else if (!resetTarget_(task, day, today)) throw new Error('今天沒有排定這個任務');
+  else {
+    addXp_(userId, key, today, Number(task.Xp));
+    addStatLogs_(userId, key, today, statEffects_(task.Name, resetLines_(task, day, today), task.Stat));
+  }
   syncResetBonus_(userId, today);
 }
 
@@ -128,7 +134,8 @@ function cleanResetTask_(t) {
     Icon: plusText_(t && t.icon, 8) || '✨',
     Name: plusText_(t && t.name, 30),
     Xp: Math.round(Number(t && t.xp) || 0),
-    Target: plusText_(t && t.target, 600)
+    Target: plusText_(t && t.target, 600),
+    Stat: STATS.TYPES.indexOf(t && t.stat) >= 0 ? t.stat : ''
   };
   if (!fields.Name) throw new Error('請輸入任務名稱');
   if (fields.Xp < 1 || fields.Xp > 100) throw new Error('XP 必須是 1 到 100');
@@ -303,6 +310,7 @@ function getResetData_(profile, tasks, events, today) {
     tasks: current.due.map(function (t) {
       return {
         id: t.ID, icon: t.Icon, name: t.Name, xp: Number(t.Xp),
+        stats: Object.keys(statEffects_(t.Name, resetLines_(t, shown, date), t.Stat)),
         target: resetTarget_(t, shown, date), done: Boolean(keys[resetKey_(t.ID, date)])
       };
     }),

@@ -15,8 +15,11 @@ const PLUS = {
     XpEvents: ['LineUserId', 'Key', 'Date', 'Amount', 'Status'],
     Profiles: ['LineUserId', 'PlanStart', 'HardMode', 'SettledTo', 'Goals'],
     HealthLogs: ['ID', 'LineUserId', 'Date', 'Type', 'Amount', 'Label'],
-    ResetTasks: ['ID', 'LineUserId', 'Icon', 'Name', 'Xp', 'Target', 'StartDate', 'Active'],
-    ResetPlans: ['ID', 'LineUserId', 'Name', 'Goal', 'Stages', 'Milestones', 'Active']
+    ResetTasks: ['ID', 'LineUserId', 'Icon', 'Name', 'Xp', 'Target', 'StartDate', 'Active', 'Stat'],
+    ResetPlans: ['ID', 'LineUserId', 'Name', 'Goal', 'Stages', 'Milestones', 'Active'],
+    StatProfiles: ['LineUserId', 'Since', 'Date', 'Age', 'Sex', 'Measured', 'voBase', 'vo', 'pushBase', 'push',
+      'LangName', 'lang', 'ProName', 'ProTarget', 'pro'],
+    StatLogs: ['LineUserId', 'Key', 'Date', 'Stat', 'Amount']
   }
 };
 
@@ -87,8 +90,12 @@ const PLUS_ACTIONS = {
     if (p.date !== today) throw new Error('日期已更新，請重新整理後再打卡');
     if (!isScheduled_(habit, today)) throw new Error('今天沒有排定這個習慣');
     const key = habitKey_(habit.ID, today);
-    if (p.done) addXp_(userId, key, today, PLUS.HABIT_XP);
-    else removeXp_(userId, key);
+    if (p.done) {
+      addXp_(userId, key, today, PLUS.HABIT_XP);
+      addStatLogs_(userId, key, today, statEffects_(habit.Name, [habit.Name], ''));
+    } else {
+      removeXp_(userId, key);
+    }
   },
 
   /** 開始（或重新開始）66 天計畫，以新清單取代目前的習慣；XP 與歷史保留 */
@@ -122,6 +129,9 @@ const PLUS_ACTIONS = {
   toggleReset: function (userId, p, today) { toggleReset_(userId, p, today); },
   setShield: function (userId, p, today) { setShield_(userId, p, today); },
   makeupReset: function (userId, p, today) { makeupReset_(userId, p, today); },
+
+  // 能力狀態，見 Stats.gs
+  saveStats: function (userId, p, today) { saveStats_(userId, p, today); },
 
   addHealth: function (userId, p, today) {
     const limits = { water: 5000, exercise: 1440, meal: 10000 };
@@ -173,8 +183,9 @@ function getPlusData_(userId, today) {
     xp: xp,
     streak: reset && reset.active ? reset.streak : streak_(events, habits),
     reset: reset,
+    stats: getStats_(userId, today),
     resetTasks: resetTasks.map(function (t) {
-      return { id: t.ID, icon: t.Icon, name: t.Name, xp: Number(t.Xp), target: t.Target };
+      return { id: t.ID, icon: t.Icon, name: t.Name, xp: Number(t.Xp), target: t.Target, stat: t.Stat };
     }),
     hardMode: profile.HardMode === '1',
     planStart: profile.PlanStart,
@@ -247,6 +258,7 @@ function addXp_(userId, key, date, amount) {
 }
 
 function removeXp_(userId, key) {
+  if (/^(habit:|reset:(?!bonus:|shield:|makeup:))/.test(key)) removeStatLogs_(userId, key);
   const row = plusRows_('XpEvents', userId).find(function (e) { return e.Key === key; });
   if (row) plusSheet_('XpEvents').deleteRow(row._row);
 }
