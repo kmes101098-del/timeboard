@@ -135,7 +135,11 @@ ${PLAN_RULES}`;
   let gainTimer = 0;
   let editingTask = null; // 編輯中的 Life Reset 任務
 
-  function setData(next) { data = next || null; renderAll(); }
+  function setData(next) {
+    data = next || null;
+    if (data && data.partner != null) partner = data.partner; // 後端有紀錄時，以後端為準
+    renderAll();
+  }
 
   async function send(payload) {
     if (busy) return false;
@@ -201,7 +205,7 @@ ${PLAN_RULES}`;
 
   /** 每升一級，需要的 XP 是上一級的 LEVEL_GROWTH 倍（取整到 10） */
   const levelNeed = level => Math.round(LEVEL_XP * LEVEL_GROWTH ** (level - 1) / 10) * 10;
-  function levelInfo(xp = data.xp) {
+  function levelInfo(xp = xpOf(partner)) {
     let level = 1;
     let inLevel = Math.max(0, xp);
     while (inLevel >= levelNeed(level)) inLevel -= levelNeed(level++);
@@ -248,7 +252,7 @@ ${PLAN_RULES}`;
   }
 
   /* ---------- 夥伴：每兩個階級進化一次，戰力看等級與能力 ---------- */
-  // 順序與 partners.png 相同
+  // 順序與 partners.png 相同，數量與 Habits.gs 的 PLUS.PARTNERS 相同
   const PARTNERS = [['🔥', '火絨'], ['❄️', '雪絨'], ['🌿', '葉芽'], ['🌙', '影兔'], ['💧', '水凝']];
   const TITLES = { E: '見習生', D: '冒險者', C: '戰士', B: '騎士', A: '聖騎士', S: '傳說英雄' };
   const FORMS = ['幼年期', '成長期', '完全體'];
@@ -260,10 +264,11 @@ ${PLAN_RULES}`;
   const formOf = rank => Math.floor('EDCBAS'.indexOf(rank) / 2);
   const partnerTitle = rank => PARTNERS[partner][1] + TITLES[rank];
 
+  /** 每個夥伴各自累積 XP；還沒換過夥伴時，全部屬於目前的夥伴 */
+  const xpOf = i => data.partner == null ? (i === partner ? data.xp : 0) : data.partnerXp[i];
+
   function choosePartner(index) {
-    partner = index;
-    try { localStorage.setItem(PARTNER_KEY, index); } catch (_) { /* 同上 */ }
-    renderToday();
+    if (index !== partner) return send({ action: 'setPartner', partner: index, starter: partner });
   }
 
   /** 有能力正在下降，夥伴會流汗提醒 */
@@ -306,9 +311,9 @@ ${PLAN_RULES}`;
         ['掛機', `最多 ${shorten(b.capHours)} 小時｜看近 30 天閱讀，滿 300 頁達 12 小時`],
         ['流汗', '有能力正在下降，快做相關任務']);
     } else rows.push(['能力加成', '建立能力狀態後，會影響攻擊、攻速、技能和暴擊']);
-    rows.push(['任務', '完成任務會放必殺技；只有任務給 XP，掛機不給']);
+    rows.push(['XP', '完成任務的 XP 給當下的夥伴，各自升級；掛機不給 XP']);
     return `<details class="character-notes" ${notesOpen ? 'open' : ''}><summary>換夥伴・怎麼變強</summary>
-      <div class="partners">${PARTNERS.map(([icon, name], i) => `<button type="button" data-partner="${i}" aria-pressed="${i === partner}">${icon}<br>${name}</button>`).join('')}</div><dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl></details>`;
+      <div class="partners">${PARTNERS.map(([icon, name], i) => `<button type="button" data-partner="${i}" aria-pressed="${i === partner}">${icon}<br>${name}<small>Lv.${levelInfo(xpOf(i)).level}</small></button>`).join('')}</div><dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl></details>`;
   }
 
   function levelPanel() {
@@ -399,13 +404,14 @@ ${PLAN_RULES}`;
   }
 
   /** 完成任務後，比較前後數值，顯示這次帶來的成長 */
-  function showGain(before, xpBefore) {
+  function showGain(before, xpList) {
     const after = data.stats;
     const parts = [];
-    const xp = Math.round((data.xp - xpBefore) * 10) / 10;
+    const xpBefore = xpList[partner];
+    const xp = Math.round((xpOf(partner) - xpBefore) * 10) / 10;
     const [was, now] = [levelInfo(xpBefore), levelInfo()];
     if (xp > 0) {
-      parts.push(`+${xp} XP`);
+      parts.push(`${PARTNERS[partner][1]} +${xp} XP`);
       TimeBattle.strike(xp, now.level > was.level);
     }
     if (now.rank !== was.rank && now.level > was.level) parts.push(`🎉 Lv.${now.level}，${formOf(now.rank) > formOf(was.rank) ? '進化為' : '晉升'}「${partnerTitle(now.rank)}」`);
@@ -435,7 +441,7 @@ ${PLAN_RULES}`;
 
   async function check(payload) {
     const before = data.stats;
-    const xp = data.xp;
+    const xp = PARTNERS.map((_, i) => xpOf(i));
     if (await send(payload) && payload.done) showGain(before, xp);
   }
 
