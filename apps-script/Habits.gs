@@ -10,7 +10,7 @@ const PLUS = {
   MISS_PENALTY: 5,
   MAX_HABITS: 20,
   PLAN_DAYS: 66,
-  PARTNERS: 5, // 夥伴數量，順序與 plus.js 的 PARTNERS 相同
+  PARTNERS: ['火絨', '雪絨', '葉芽', '影兔', '水凝'], // 順序與 plus.js 的 PARTNERS 相同
   SHEETS: {
     Habits: ['ID', 'LineUserId', 'Name', 'Icon', 'Days', 'StartDate', 'Active'],
     XpEvents: ['LineUserId', 'Key', 'Date', 'Amount', 'Status', 'Partner'],
@@ -20,7 +20,9 @@ const PLUS = {
     ResetPlans: ['ID', 'LineUserId', 'Name', 'Goal', 'Stages', 'Milestones', 'Active'],
     StatProfiles: ['LineUserId', 'Since', 'Date', 'Age', 'Sex', 'Measured', 'voBase', 'vo', 'pushBase', 'push',
       'LangName', 'lang', 'ProName', 'ProTarget', 'pro'],
-    StatLogs: ['LineUserId', 'Key', 'Date', 'Stat', 'Amount']
+    StatLogs: ['LineUserId', 'Key', 'Date', 'Stat', 'Amount'],
+    // 給人看的紀錄：每位夥伴每天一列
+    戰鬥紀錄: ['日期', '計畫天數', '夥伴', '等級', '夥伴 XP', '達標率', '攻擊力', '敵人血量', '累計擊敗', 'LineUserId']
   }
 };
 
@@ -124,12 +126,33 @@ const PLUS_ACTIONS = {
 
   /** 換夥伴：之後的 XP 都給新夥伴。第一次更換時，至今的 XP 全部留給原本的夥伴（Starter） */
   setPartner: function (userId, p, today) {
-    const valid = function (n) { return Number.isInteger(n) && n >= 0 && n < PLUS.PARTNERS; };
+    const valid = function (n) { return Number.isInteger(n) && n >= 0 && n < PLUS.PARTNERS.length; };
     if (!valid(p.partner)) throw new Error('找不到這個夥伴');
     const profile = getProfile_(userId, today);
     if (!profile.Starter) profile.Starter = String(valid(p.starter) ? p.starter : p.partner);
     profile.Partner = String(p.partner);
     plusUpdate_('Profiles', profile);
+  },
+
+  /** 戰鬥數值由 plus.js 計算，這裡只檢查範圍並記錄；不影響 XP */
+  saveBattle: function (userId, p, today) {
+    const name = Number.isInteger(p.partner) && PLUS.PARTNERS[p.partner];
+    if (!name) throw new Error('找不到這個夥伴');
+    const number = function (value, max) {
+      if (typeof value !== 'number' || !(value >= 0 && value <= max)) throw new Error('戰鬥數值不正確');
+      return Math.round(value);
+    };
+    const fields = {
+      等級: number(p.level, 1000), '夥伴 XP': number(p.xp, 1e9), 攻擊力: number(p.atk, 1e15), 敵人血量: number(p.foeHp, 1e15),
+      達標率: p.rate === null ? '' : number(p.rate, 100) + '%',
+      累計擊敗: Math.max(number(p.kills, 1e12), battleKills_(userId)) // 多台裝置取最大值
+    };
+    const profile = getProfile_(userId, today);
+    const day = profile.PlanStart ? plusDayDiff_(profile.PlanStart, today) + 1 : 0;
+    fields['計畫天數'] = day >= 1 && day <= PLUS.PLAN_DAYS ? day : '';
+    const row = plusRows_('戰鬥紀錄', userId).find(function (r) { return r['日期'] === today && r['夥伴'] === name; });
+    if (row) plusUpdate_('戰鬥紀錄', Object.assign(row, fields));
+    else plusAppend_('戰鬥紀錄', [Object.assign({ LineUserId: userId, 日期: today, 夥伴: name }, fields)]);
   },
 
   // Life Reset，見 Reset.gs
@@ -167,7 +190,7 @@ function getPlusData_(userId, today) {
   const profile = getProfile_(userId, today);
   const events = plusRows_('XpEvents', userId);
   const keys = {};
-  const partnerXp = Array(PLUS.PARTNERS).fill(0);
+  const partnerXp = Array(PLUS.PARTNERS.length).fill(0);
   events.forEach(function (e) {
     keys[e.Key] = true;
     // 還沒換過夥伴時的 XP 沒有標記，屬於原本的夥伴
@@ -206,9 +229,14 @@ function getPlusData_(userId, today) {
     planStart: profile.PlanStart,
     planDay: profile.PlanStart ? plusDayDiff_(profile.PlanStart, today) + 1 : 0,
     planDays: PLUS.PLAN_DAYS,
+    battleKills: battleKills_(userId),
     habits: habits,
     health: health
   };
+}
+
+function battleKills_(userId) {
+  return plusRows_('戰鬥紀錄', userId).reduce(function (max, r) { return Math.max(max, Number(r['累計擊敗']) || 0); }, 0);
 }
 
 /** 連續天數：沒有排定習慣的日子略過；今天全部完成才加上今天 */

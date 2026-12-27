@@ -52,7 +52,7 @@ const tagInfo = n.Tags ? ' #' + String(n.Tags).split(',').join(' #') : '';
 
 ## 規則
 - 習慣完成 +10 XP；便條完成得到當下的緊急分數（1–10 XP）；取消完成會扣回。
-- 升級所需 XP 逐級成指數增加（見下方 Life Reset 規則）。「今天」上方是掛機戰鬥：`battle.js` 負責畫面，戰鬥數值由 `battleStats` 依等級與能力計算。掛機擊敗數只存在瀏覽器，不影響 XP。怪物圖 `battle.png` 取自 32x32 Micro Pixel Art - Elemental Monsters Pack，夥伴圖 `partners.png` 取自 Evolving Creatures by MEKAI GAMES；兩者僅供本專案使用，請勿另外散布、轉售或用於訓練 AI。
+- 升級所需 XP 逐級成指數增加（見下方 Life Reset 規則）。「今天」上方是掛機戰鬥：`battle.js` 負責畫面，戰鬥數值由 `battleStats` 計算：攻擊力看等級與 66 天達標率（達標天數 ÷ 已結算天數，免戰與休息日不算），敵人血量每天增加第 1 天的 20%，其餘看能力。開啟網頁或打卡後，前端用 `saveBattle` 把數值與累計擊敗數寫進 `戰鬥紀錄` 工作表（自動建立，每位夥伴每天一列）；不影響 XP。怪物圖 `battle.png` 取自 32x32 Micro Pixel Art - Elemental Monsters Pack，夥伴圖 `partners.png` 取自 Evolving Creatures by MEKAI GAMES；兩者僅供本專案使用，請勿另外散布、轉售或用於訓練 AI。
 - 夥伴各自累積 XP 與等級：每筆 XP（含扣分）記給當下的夥伴，存在 `XpEvents` 的 `Partner`；取消打卡會從原本得到的夥伴扣回。`Profiles` 的 `Partner` 是目前的夥伴，`Starter` 是第一次更換前的夥伴，沒有標記的舊 XP 都屬於它。若這兩個工作表是舊版建立的，請在 `XpEvents` 第一列最後補上 `Partner`，`Profiles` 補上 `Partner`、`Starter`。
 - 每天以台灣時間午夜換日，只能打當天的卡。
 - 當天排定的習慣全部完成才累計連續天數；沒有排定的日子略過。
