@@ -2,7 +2,8 @@
 const Plus = (() => {
   const $ = id => document.getElementById(id);
   const DAY_NAMES = ['日', '一', '二', '三', '四', '五', '六'];
-  const LEVEL_XP = 100;
+  const LEVEL_XP = 100;       // 第 1 級升級所需
+  const LEVEL_GROWTH = 1.325; // 每級的倍率；升到 S 級（Lv.12）共約 6,500 XP
   const GOALS = {
     health: '身體健康', fitness: '運動習慣', study: '學習成長',
     focus: '專注自律', sleep: '改善睡眠', mind: '穩定情緒'
@@ -117,7 +118,7 @@ ${PLAN_RULES}`;
     meal: { title: '🍱 飲食', unit: 'kcal', label: '吃了什麼' }
   };
 
-  // Life Reset 的階級與最低等級
+  // 階級與最低等級
   const RANKS = [['S', 12], ['A', 10], ['B', 7], ['C', 5], ['D', 3], ['E', 1]];
   const MAP_MARKS = {
     full: ['★', '全勤'], perfect: ['✔', '達標'], miss: ['✖', '未達標'],
@@ -130,6 +131,7 @@ ${PLAN_RULES}`;
   let planner = null; // 規劃中的內容；null 代表沒有在規劃
   let editing = null; // 編輯中的習慣
   let statForm = null; // 填寫中的能力狀態
+  let notesOpen = false; // 角色說明是否展開，重繪時保留
   let gainTimer = 0;
   let editingTask = null; // 編輯中的 Life Reset 任務
 
@@ -191,19 +193,17 @@ ${PLAN_RULES}`;
     const notesPanel = `<section class="panel"><div class="panel-head"><h2>今日便條</h2><span>${notes.filter(n => !n.Completed).length} 件未完成</span></div>
       ${noteRows || '<p class="hint">今天沒有到期的便條。</p>'}</section>`;
 
+    notesOpen = Boolean(document.querySelector('.character-notes')?.open);
     $('view-today').innerHTML = (data ? levelPanel() + todayMain() : '') + notesPanel;
   }
 
-  /** Life Reset 從第 N 級升級需要 N × 100 XP；一般計畫每級固定 100 XP */
-  function levelInfo() {
-    if (!data.reset) {
-      return { level: Math.floor(data.xp / LEVEL_XP) + 1, inLevel: data.xp % LEVEL_XP, need: LEVEL_XP, rank: '' };
-    }
-    const level = Math.floor((1 + Math.sqrt(1 + 8 * data.xp / LEVEL_XP)) / 2);
-    return {
-      level, need: LEVEL_XP * level, inLevel: data.xp - LEVEL_XP * level * (level - 1) / 2,
-      rank: RANKS.find(r => level >= r[1])[0]
-    };
+  /** 每升一級，需要的 XP 是上一級的 LEVEL_GROWTH 倍（取整到 10） */
+  const levelNeed = level => Math.round(LEVEL_XP * LEVEL_GROWTH ** (level - 1) / 10) * 10;
+  function levelInfo(xp = data.xp) {
+    let level = 1;
+    let inLevel = Math.max(0, xp);
+    while (inLevel >= levelNeed(level)) inLevel -= levelNeed(level++);
+    return { level, inLevel, need: levelNeed(level), rank: RANKS.find(r => level >= r[1])[0] };
   }
 
   const shortDate = key => `${Number(key.slice(5, 7))}/${Number(key.slice(8))}`;
@@ -245,16 +245,163 @@ ${PLAN_RULES}`;
       <p class="hint">多做 1 個番茄鐘或 30 下深蹲，再按「補救」，就能取消扣分。生病或受傷請用「免戰」。</p>${rows}</section>`;
   }
 
+  /* ---------- 角色：動物與裝備看階級，體格與配件看能力 ---------- */
+  const OUTFITS = {
+    E: { animal: 'chick', title: '小雞見習生', fur: '#fde047', cloth: '#94a3b8', trim: '#cbd5e1', pants: '#64748b', gear: 0 },
+    D: { animal: 'rabbit', title: '兔子冒險者', fur: '#f5f5f4', cloth: '#16a34a', trim: '#86efac', pants: '#57534e', gear: 1 },
+    C: { animal: 'fox', title: '狐狸戰士', fur: '#fb923c', cloth: '#7c2d12', trim: '#fcd34d', pants: '#44403c', gear: 2 },
+    B: { animal: 'wolf', title: '灰狼騎士', fur: '#94a3b8', cloth: '#3b82f6', trim: '#dbeafe', pants: '#334155', gear: 3 },
+    A: { animal: 'lion', title: '獅子聖騎士', fur: '#fbbf24', cloth: '#f1f5f9', trim: '#f59e0b', pants: '#475569', gear: 4, cape: '#dc2626' },
+    S: { animal: 'dragon', title: '神龍英雄', fur: '#34d399', cloth: '#fbbf24', trim: '#fff7ed', pants: '#78350f', gear: 5, cape: '#7c3aed' }
+  };
+
+  /** 每種動物的尾巴（身體後面）、耳朵（頭後面）與臉部花紋（五官下面） */
+  const ANIMALS = {
+    chick: {
+      ears: '<path d="M60 25q-9-6-6-14 5 3 6 8 2-7 9-8 1 9-9 14z" fill="#facc15"/>'
+    },
+    rabbit: {
+      tail: '<circle cx="79" cy="118" r="7" fill="#e7e5e4"/>',
+      ears: '<g fill="#f5f5f4"><ellipse cx="47" cy="17" rx="7.500" ry="17"/><ellipse cx="73" cy="17" rx="7.500" ry="17"/></g><g fill="#fda4af"><ellipse cx="47" cy="18" rx="3.500" ry="12"/><ellipse cx="73" cy="18" rx="3.500" ry="12"/></g>',
+      face: '<ellipse cx="60" cy="58" rx="10" ry="7" fill="#fff"/>', nose: '#fb7185'
+    },
+    fox: {
+      tail: '<path d="M70 114Q92 122 98 98 108 116 94 126 82 134 68 120z" fill="#fb923c"/><path d="M98 98Q108 114 97 123 91 112 98 98z" fill="#fff"/>',
+      ears: '<path d="M37 38L36 8 58 26zM83 38L84 8 62 26z" fill="#fb923c"/><path d="M41 30L40 16 51 26zM79 30L80 16 69 26z" fill="#431407"/>',
+      face: '<path d="M37 53Q50 50 60 57 70 50 83 53 78 70 60 70T37 53z" fill="#fff"/>', nose: '#292524'
+    },
+    wolf: {
+      tail: '<path d="M70 114Q90 120 96 100 106 116 93 125 82 132 68 120z" fill="#64748b"/>',
+      ears: '<path d="M37 38L37 7 58 25zM83 38L83 7 62 25z" fill="#64748b"/><path d="M41 30L41 16 51 25zM79 30L79 16 69 25z" fill="#e2e8f0"/>',
+      face: '<path d="M60 40L70 50Q84 50 82 56 76 70 60 70T38 56Q36 50 50 50z" fill="#f1f5f9"/>', nose: '#0f172a'
+    },
+    lion: {
+      tail: '<path d="M72 114Q92 118 94 104" fill="none" stroke="#fbbf24" stroke-width="4"/><circle cx="94" cy="102" r="5.500" fill="#92400e"/>',
+      ears: `<g fill="#92400e"><circle cx="60" cy="47" r="28"/>${Array.from({ length: 12 }, (_, i) =>
+        `<circle cx="${(60 + 26 * Math.cos(i * Math.PI / 6)).toFixed(1)}" cy="${(47 + 26 * Math.sin(i * Math.PI / 6)).toFixed(1)}" r="8"/>`).join('')}</g><g fill="#fbbf24" stroke="#92400e" stroke-width="2"><circle cx="41" cy="27" r="7"/><circle cx="79" cy="27" r="7"/></g>`,
+      face: '<ellipse cx="60" cy="59" rx="12" ry="8.500" fill="#fef3c7"/>', nose: '#78350f'
+    },
+    dragon: {
+      tail: '<path d="M70 114Q96 126 100 100l-5-3 9-7 5 11-5-1Q104 138 68 124z" fill="#34d399"/>',
+      ears: '<path d="M42 32Q30 22 33 6 40 18 51 24zM78 32Q90 22 87 6 80 18 69 24z" fill="#fde68a" stroke="#b45309" stroke-width="1"/><path d="M38 44L25 38 33 48 25 56 38 54zM82 44L95 38 87 48 95 56 82 54z" fill="#059669"/>',
+      face: '<ellipse cx="60" cy="59" rx="14" ry="9" fill="#a7f3d0"/><g fill="#065f46"><circle cx="55" cy="54.500" r="1.400"/><circle cx="65" cy="54.500" r="1.400"/></g>'
+    }
+  };
+
+  /** 把能力換算成外觀；還沒建立能力狀態時只顯示階級裝備 */
+  function characterTraits(s) {
+    if (!s?.ready) return { muscle: 0.4, shoes: 0, medal: 0, orbs: 0, books: 0, lang: '', mood: 'calm' };
+    const step = (value, marks) => marks.filter(m => value >= m).length;
+    const fading = [s.vo, s.push, s.lang, s.pro].some((x, i) => !x.daysLeft && (i < 3 || x.value > 0) && !(i === 2 && x.level === 'A0'));
+    const grew = [s.vo, s.push, s.lang, s.pro, s.focus, s.read].some(x => x.gain > 0);
+    return {
+      muscle: s.push.progress, shoes: step(s.vo.percentile, [25, 50, 75]), medal: step(s.pro.value / s.pro.target, [0.25, 0.5, 1]),
+      orbs: step(s.focus.value, [5, 20, 40]), books: step(s.read.value, [30, 100, 200, 300]),
+      lang: s.lang.level, mood: grew ? 'happy' : fading ? 'tired' : 'calm'
+    };
+  }
+
+  function characterSvg(rank, t, label) {
+    const o = OUTFITS[rank];
+    const g = o.gear;
+    const w = 13 + t.muscle * 8;            // 肩寬的一半
+    const arm = 7 + t.muscle * 6;           // 手臂粗細
+    const [L, R] = [60 - w, 60 + w];
+    const animal = ANIMALS[o.animal];
+    const line = '#1e293b';
+    const handL = [L - 7, 103], handR = [R + 7, 103];
+    const shoe = ['#78716c', '#e2e8f0', '#38bdf8', '#f43f5e'][t.shoes];
+    const star = (x, y, size, fill) => `<path fill="${fill}" d="M${x} ${y - size}l${size * .3} ${size * .7} ${size * .7} ${size * .3}-${size * .7} ${size * .3}-${size * .3} ${size * .7}-${size * .3}-${size * .7}-${size * .7}-${size * .3} ${size * .7}-${size * .3}z"/>`;
+    const parts = [];
+    // 背景光芒與披風
+    if (g === 5) parts.push(`<g stroke="#fde68a" stroke-width="3" stroke-linecap="round" opacity=".85">${Array.from({ length: 12 }, (_, i) => {
+      const a = i * Math.PI / 6;
+      return `<path d="M${(60 + 44 * Math.cos(a)).toFixed(1)} ${(66 + 44 * Math.sin(a)).toFixed(1)}L${(60 + 54 * Math.cos(a)).toFixed(1)} ${(66 + 54 * Math.sin(a)).toFixed(1)}"/>`;
+    }).join('')}</g>`);
+    if (g >= 3) parts.push(`<circle cx="60" cy="74" r="42" fill="#fff" opacity="${g === 3 ? .18 : .3}"/>`);
+    if (o.cape) parts.push(`<path fill="${o.cape}" d="M${L + 2} 72H${R - 2}L${R + 12} 130Q60 138 ${L - 12} 130Z"/>`);
+    if (animal.tail) parts.push(animal.tail);
+    // 武器在右手（畫面左側）
+    if (g === 1) parts.push(`<path d="M${handL[0]} 126V74" stroke="#92400e" stroke-width="4" stroke-linecap="round"/>`);
+    if (g >= 2) parts.push(`<g transform="translate(${handL[0]} 103)"><path d="M-3-4V-42L0-49 3-42V-4z" fill="${g === 5 ? '#fef3c7' : '#e2e8f0'}" stroke="${line}" stroke-width="1"/><path d="M-8-4H8M0-4V8" stroke="${g >= 4 ? '#f59e0b' : '#78350f'}" stroke-width="4" stroke-linecap="round"/></g>`);
+    // 腿與鞋
+    parts.push(`<path d="M52 108V130M68 108V130" stroke="${o.pants}" stroke-width="${10 + t.muscle * 3}" stroke-linecap="round"/>`);
+    parts.push(`<g fill="${shoe}" stroke="${line}" stroke-width="1"><path d="M43 137q0-8 8-8h6v8z"/><path d="M77 137q0-8-8-8h-6v8z"/></g>`);
+    if (t.shoes === 3) parts.push('<path fill="#fff" stroke="#94a3b8" stroke-width=".8" d="M43 131q-9-1-10-8 5 3 11 3zM77 131q9-1 10-8-5 3-11 3z"/>');
+    // 手臂
+    parts.push(`<g fill="none" stroke-linecap="round" stroke-width="${arm}"><path stroke="${g >= 2 ? o.trim : o.fur}" d="M${L + 2} 77L${handL[0]} 101M${R - 2} 77L${handR[0]} 101"/><path stroke="${o.cloth}" d="M${L + 2} 77L${L - 1} 86M${R - 2} 77L${R + 1} 86"/></g>`);
+    parts.push(`<g fill="${o.fur}"><circle cx="${handL[0]}" cy="103" r="${arm / 2 + .5}"/><circle cx="${handR[0]}" cy="103" r="${arm / 2 + .5}"/></g>`);
+    // 身體與裝備
+    parts.push(`<path fill="${o.cloth}" d="M${L} 78Q${L} 69 ${L + 9} 69H${R - 9}Q${R} 69 ${R} 78L74 112H46Z"/>`);
+    if (g >= 1) parts.push(`<path d="M47 106H73" stroke="${g === 1 ? '#78350f' : o.trim}" stroke-width="5"/><rect x="56" y="102.500" width="8" height="7" rx="1.500" fill="#fbbf24"/>`);
+    if (g === 2) parts.push(`<path d="M${L + 5} 71L70 104" stroke="#78350f" stroke-width="4"/>`);
+    if (g >= 3) parts.push(`<path d="M60 72V101M50 86H70" stroke="${o.trim}" stroke-width="3" opacity=".9"/><g fill="${g === 3 ? '#1d4ed8' : o.trim}" stroke="${line}" stroke-width=".8"><ellipse cx="${L + 1}" cy="75" rx="${arm * .8}" ry="6.500"/><ellipse cx="${R - 1}" cy="75" rx="${arm * .8}" ry="6.500"/></g>`);
+    // 專業獎章
+    if (t.medal) parts.push(`<path d="M66 76l3 8 3-8z" fill="#ef4444"/><circle cx="69" cy="87" r="4.500" fill="${['', '#c2783c', '#cbd5e1', '#facc15'][t.medal]}" stroke="${line}" stroke-width=".8"/>`);
+    // 頭：小雞用嘴喙，其他動物用鼻子和嘴
+    parts.push(`${animal.ears}<circle cx="60" cy="46" r="24" fill="${o.fur}"/>${animal.face || ''}`);
+    if (t.mood !== 'tired') parts.push('<g fill="#fb7185" opacity=".5"><circle cx="42" cy="55" r="3.500"/><circle cx="78" cy="55" r="3.500"/></g>');
+    parts.push({
+      happy: `<path d="M46 47q4-5 8 0M66 47q4-5 8 0" fill="none" stroke="${line}" stroke-width="2.500" stroke-linecap="round"/>`,
+      tired: `<path d="M46 47h8M66 47h8" stroke="${line}" stroke-width="2.500" stroke-linecap="round"/><path d="M89 42q6 9 0 11-6-2 0-11z" fill="#7dd3fc"/>`,
+      calm: `<g fill="${line}"><ellipse cx="50" cy="46" rx="2.800" ry="4"/><ellipse cx="70" cy="46" rx="2.800" ry="4"/></g><g fill="#fff"><circle cx="51" cy="44.500" r="1"/><circle cx="71" cy="44.500" r="1"/></g>`
+    }[t.mood]);
+    if (o.animal === 'chick') {
+      parts.push(t.mood === 'happy' ? '<path d="M52 53h16l-8 6z" fill="#fb923c"/><path d="M54 57l6 4 6-4-6 9z" fill="#ea580c"/>' : '<path d="M52 54q8-5 16 0l-8 8z" fill="#fb923c"/><path d="M52 54h16" stroke="#c2410c" stroke-width="1.200"/>');
+    } else {
+      if (animal.nose) parts.push(`<path d="M56 52h8q0 4-4 5-4-1-4-5z" fill="${animal.nose}"/>`);
+      parts.push({
+        happy: '<path d="M54 59h12q-1 7-6 7t-6-7z" fill="#b91c1c"/>',
+        tired: `<path d="M55 63q5-4 10 0" fill="none" stroke="${line}" stroke-width="1.800" stroke-linecap="round"/>`,
+        calm: `<path d="M54 59q3 4 6 0 3 4 6 0" fill="none" stroke="${line}" stroke-width="1.800" stroke-linecap="round"/>`
+      }[t.mood]);
+    }
+    // 頭飾
+    if (g === 1 || g === 2) parts.push(`<path d="M36 38Q60 28 84 38" fill="none" stroke="${g === 1 ? '#ef4444' : '#fcd34d'}" stroke-width="5"/>`);
+    if (g === 3 || g === 4) parts.push(`<path d="M36 38Q60 26 84 38" fill="none" stroke="${g === 3 ? '#cbd5e1' : '#f59e0b'}" stroke-width="6"/><path d="M60 25l5 7-5 7-5-7z" fill="${g === 3 ? '#2563eb' : '#dc2626'}"/>`);
+    if (g === 5) parts.push('<path d="M42 27L39 9l11 8L60 5l10 12 11-8-3 18Q60 21 42 27z" fill="#facc15" stroke="#92400e" stroke-width="1"/><circle cx="60" cy="18" r="3" fill="#dc2626"/>');
+    // 專注光球、書、外語對話框
+    [[20, 62], [16, 42], [27, 24]].slice(0, t.orbs).forEach(([x, y]) => parts.push(star(x, y, 7, '#67e8f9')));
+    ['#ef4444', '#22c55e', '#3b82f6', '#a855f7'].slice(0, t.books).forEach((c, i) => parts.push(`<rect x="${93 + i % 2 * 2}" y="${131 - i * 7}" width="22" height="6" rx="1" fill="${c}" stroke="${line}" stroke-width=".8"/><path d="M${96 + i % 2 * 2} ${134 - i * 7}h16" stroke="#fff" stroke-width="1.200"/>`));
+    if (t.lang) parts.push(`<path d="M92 12h22q5 0 5 5v10q0 5-5 5h-14l-8 6 1-6q-6 0-6-5V17q0-5 5-5z" fill="#fff" stroke="${line}" stroke-width="1"/><text x="103" y="26.500" text-anchor="middle" font-size="12" font-weight="800" fill="#4f46e5">${t.lang}</text>`);
+    return `<svg class="character" viewBox="0 0 120 142" role="img" aria-label="${label}">${parts.join('')}</svg>`;
+  }
+
+  /** 說明外觀由來，以及每一項的下一個變化 */
+  function characterNotes(level, rank) {
+    const s = data.stats;
+    const index = RANKS.findIndex(x => x[0] === rank);
+    const next = RANKS[index - 1];
+    const rows = [['動物', `${rank} 級「${OUTFITS[rank].title}」${next ? `，Lv.${next[1]} 進化為「${OUTFITS[next[0]].title}」` : '，已是最高階級'}`]];
+    if (s?.ready) {
+      const goal = (value, marks, texts) => { const i = marks.findIndex(m => value < m); return i < 0 ? '已達最高' : texts[i]; };
+      rows.push(['體格', '伏地挺身越多越壯'],
+        ['鞋子', goal(s.vo.percentile, [25, 50, 75], ['心肺勝過 25% 換運動鞋', '心肺勝過 50% 換藍色跑鞋', '心肺勝過 75% 換飛翼鞋'])],
+        ['對話框', `${escapeHtml(s.lang.name)}等級`],
+        ['獎章', goal(s.pro.value / s.pro.target, [0.25, 0.5, 1], ['專業時數達目標 25% 得銅牌', '達目標 50% 得銀牌', '達目標得金牌'])],
+        ['星光', goal(s.focus.value, [5, 20, 40], ['30 天專注滿 5 小時亮第一顆', '滿 20 小時亮第二顆', '滿 40 小時亮第三顆'])],
+        ['書本', goal(s.read.value, [30, 100, 200, 300], ['30 天讀滿 30 頁得第一本', '滿 100 頁得第二本', '滿 200 頁得第三本', '滿 300 頁得第四本'])],
+        ['表情', '今天有成長會笑，能力下降中會疲倦']);
+    } else rows.push(['體格與配件', '建立能力狀態後，會隨能力變化']);
+    return `<details class="character-notes" ${notesOpen ? 'open' : ''}><summary>角色怎麼變化</summary><dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl></details>`;
+  }
+
   function levelPanel() {
     const { level, inLevel, need, rank } = levelInfo();
     const plan = !data.planStart ? '尚未開始計畫'
       : data.planDay < 1 ? `還有 ${1 - data.planDay} 天開始`
       : data.planDay > data.planDays ? `🎉 已走完 ${data.planDays} 天`
       : `第 ${data.planDay} / ${data.planDays} 天`;
-    return `<section class="panel level-panel">
-      <div class="level-row"><strong>Lv.${level}${rank ? `<small>${rank} 級</small>` : ''}</strong><span>🔥 連續 ${data.streak} 天${data.reset ? `・最長 ${data.reset.longest} 天` : ''}</span></div>
-      <div class="bar"><i style="width:${inLevel / need * 100}%"></i></div>
-      <div class="level-row"><span>${Math.round(inLevel)} / ${need} XP</span><span>${plan}${data.hardMode ? '・困難模式' : ''}</span></div>
+    const title = OUTFITS[rank].title;
+    return `<section class="panel level-panel"><div class="level-main">
+      ${characterSvg(rank, characterTraits(data.stats), `角色：Lv.${level} ${title}`)}
+      <div class="level-info">
+        <div class="level-row"><strong>Lv.${level}<small>${rank} 級・${title}</small></strong></div>
+        <div class="bar"><i style="width:${inLevel / need * 100}%"></i></div>
+        <span>${Math.round(inLevel)} / ${need} XP</span>
+        <span>🔥 連續 ${data.streak} 天${data.reset ? `・最長 ${data.reset.longest} 天` : ''}</span>
+        <span>${plan}${data.hardMode ? '・困難模式' : ''}</span>
+      </div></div>${characterNotes(level, rank)}
     </section>`;
   }
 
@@ -335,6 +482,9 @@ ${PLAN_RULES}`;
     const parts = [];
     const xp = Math.round((data.xp - xpBefore) * 10) / 10;
     if (xp > 0) parts.push(`+${xp} XP`);
+    const [was, now] = [levelInfo(xpBefore), levelInfo()];
+    if (now.rank !== was.rank && now.level > was.level) parts.push(`🎉 Lv.${now.level}，進化為「${OUTFITS[now.rank].title}」`);
+    else if (now.level > was.level) parts.push(`🎉 升上 Lv.${now.level}`);
     if (before?.ready && after?.ready) {
       for (const [key, label, unit] of [['vo', '心肺', ''], ['push', '肌力', ' 下'], ['lang', after.lang.name, ' 小時'],
         ['pro', after.pro.name, ' 小時'], ['focus', '專注', ' 小時'], ['read', '閱讀', ' 頁']]) {
