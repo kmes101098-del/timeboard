@@ -168,20 +168,25 @@ const PLUS_ACTIONS = {
   saveStats: function (userId, p, today) { saveStats_(userId, p, today); },
 
   addHealth: function (userId, p, today) {
-    const limits = { water: 5000, exercise: 1440, meal: 10000 };
-    if (!limits[p.type]) throw new Error('未知的紀錄類型');
+    const study = { focus: 1440, pro: 1440, lang: 1440, read: 2000 }; // 會累積到能力狀態
+    const limits = Object.assign({ water: 5000, exercise: 1440, meal: 10000 }, study);
+    if (typeof limits[p.type] !== 'number') throw new Error('未知的紀錄類型');
     const amount = Math.round(Number(p.amount) || 0);
     if (amount < 0 || amount > limits[p.type]) throw new Error('數值超出範圍');
     const label = plusText_(p.label, 50);
     if (!amount && !(p.type === 'meal' && label)) throw new Error('請輸入數值');
+    const id = Utilities.getUuid();
     plusAppend_('HealthLogs', [{
-      ID: Utilities.getUuid(), LineUserId: userId, Date: today, Type: p.type, Amount: amount, Label: label
+      ID: id, LineUserId: userId, Date: today, Type: p.type, Amount: amount, Label: label
     }]);
+    if (study[p.type]) addStatLogs_(userId, 'log:' + id, today, studyEffects_(p.type, amount));
   },
 
   deleteHealth: function (userId, p) {
     const row = plusRows_('HealthLogs', userId).find(function (r) { return r.ID === p.id; });
-    if (row) plusSheet_('HealthLogs').deleteRow(row._row);
+    if (!row) return;
+    plusSheet_('HealthLogs').deleteRow(row._row);
+    removeStatLogs_(userId, 'log:' + row.ID);
   }
 };
 

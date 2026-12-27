@@ -59,9 +59,10 @@ function statEffects_(name, lines, chosen) {
   const add = function (type, amount) {
     if (amount > 0) effects[type] = Math.round(((effects[type] || 0) + amount) * 100) / 100;
   };
-  lines.forEach(function (line) {
-    // 恢復性的伸展不算訓練，即使任務名稱是體能
-    const rest = /伸展|拉筋|休息|恢復|瑜伽/.test(line);
+  lines.forEach(function (text) {
+    const line = statMainPart_(text);
+    // 恢復性的伸展和補水不算訓練，即使任務名稱是體能
+    const rest = /伸展|拉筋|休息|恢復|瑜伽/.test(line) || /補給|補水/.test(name);
     const focus = /番茄|專注/.test(name + line);
     const type = chosen || (rest ? '' : statType_(line) || statType_(name)) || (focus ? 'focus' : '');
     if (!type) return;
@@ -70,6 +71,14 @@ function statEffects_(name, lines, chosen) {
     if (focus && (type === 'lang' || type === 'pro')) add('focus', statAmount_('focus', line, name));
   });
   return effects;
+}
+
+/** 去掉備案說明，例如「；下雨改原地跑」「（不適改伸展）」，只留原本要做的內容 */
+function statMainPart_(line) {
+  const backup = /改(?!善|進)|若|如果|不適/;
+  const main = line.replace(/（[^）]*）|\([^)]*\)/g, function (note) { return backup.test(note) ? '' : note; })
+    .split(/[；;]/).filter(function (part) { return !backup.test(part); }).join('；');
+  return main.trim() ? main : line;
 }
 
 function statAmount_(type, line, name) {
@@ -270,7 +279,14 @@ function saveStats_(userId, p, today) {
   else plusAppend_('StatProfiles', [row]);
 }
 
-/* ---------- 打卡紀錄 ---------- */
+/* ---------- 打卡與學習紀錄 ---------- */
+
+/** 「紀錄」分頁記下的學習，單位是分鐘（閱讀是頁），換成 StatLogs 的單位 */
+function studyEffects_(type, amount) {
+  const effects = {};
+  effects[type] = type === 'read' ? amount : Math.round(amount / 60 * 100) / 100;
+  return effects;
+}
 
 function addStatLogs_(userId, key, today, effects) {
   removeStatLogs_(userId, key);
