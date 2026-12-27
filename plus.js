@@ -139,6 +139,7 @@ ${PLAN_RULES}`;
     data = next || null;
     if (data && data.partner != null) partner = data.partner; // 後端有紀錄時，以後端為準
     renderAll();
+    syncBattle();
   }
 
   async function send(payload) {
@@ -276,24 +277,56 @@ ${PLAN_RULES}`;
     return Boolean(s?.ready) && [s.vo, s.push, s.lang, s.pro].some((x, i) => !x.daysLeft && (i < 3 || x.value > 0) && !(i === 2 && x.level === 'A0'));
   }
 
-  /** 戰鬥數值：等級決定基礎，各項能力決定攻速、技能、暴擊與掛機上限 */
+  /** 66 天計畫的達標率（0–1）：達標天數 ÷ 已結算天數，今天達標立即計入；免戰與休息日不算。還沒有紀錄時為 null */
+  function passRate() {
+    const map = data.reset?.map || [];
+    const passed = map.filter(x => x === 'perfect' || x === 'full').length;
+    const total = passed + map.filter(x => x === 'miss').length;
+    return total ? passed / total : null;
+  }
+
+  /** 戰鬥數值：攻擊看等級與達標率，敵人血量看計畫天數；各項能力決定攻速、技能、暴擊與掛機上限 */
   function battleStats() {
-    const { level, inLevel, need, rank } = levelInfo();
+    const { level, rank } = levelInfo();
     const s = data.stats?.ready ? data.stats : null;
-    const growth = 1.25 ** (level - 1);
+    const rate = passRate();
+    const day = Math.min(data.planDays, Math.max(1, data.planDay));
     const share = (value, full) => Math.min(1, value / full);
-    const atk = 10 * growth * (1 + .6 * (s ? s.push.progress : .4));
+    const atk = 10 * 1.25 ** (level - 1) * (.5 + (rate ?? .5));
     const interval = 1.5 - .7 * (s ? s.vo.percentile : 40) / 100;
     const crit = .05 + (s ? .3 * share(s.focus.value, 40) : 0);
+    const critHit = 1.5 + (s ? s.push.progress : .5);
     const skill = 1.5 + (s ? .25 * ['A0', 'A1', 'A2', 'B1', 'B2', 'C1', 'C2'].indexOf(s.lang.level) + .5 * share(s.pro.value, s.pro.target) : 0);
-    const dps = atk * (1 + crit) * (3 + skill) / 4 / interval;
+    const dps = atk * (1 + crit * (critHit - 1)) * (3 + skill) / 4 / interval;
     return {
-      rank, atk, interval, crit, skill, dps, foeHp: 45 * growth,
+      level, rank, rate, atk, interval, crit, critHit, skill, dps,
+      foeHp: 45 * (1 + .2 * (day - 1)), // 每天固定增加，約等於每天都達標時的攻擊成長
       capHours: 8 + (s ? 4 * share(s.read.value, 300) : 0),
-      power: Math.round(dps * 10), stage: `${level}-${Math.floor(inLevel / need * 10) + 1}`,
+      power: Math.round(dps * 10), stage: day, kills: data.battleKills || 0,
       partner, form: formOf(rank), aura: 'DBS'.includes(rank), tired: isFading(data.stats),
       label: `Lv.${level} ${partnerTitle(rank)}正在自動戰鬥`
     };
+  }
+
+  /** 把戰鬥數值記到試算表。等畫面穩定再送，失敗也不打擾使用者，下次開啟會再送 */
+  let battleTimer = 0;
+  let battleSent = '';
+  function syncBattle() {
+    clearTimeout(battleTimer);
+    if (data?.battleKills == null) return; // 後端還沒更新
+    battleTimer = setTimeout(async () => {
+      const b = battleStats();
+      const payload = {
+        action: 'saveBattle', partner, level: b.level, xp: Math.max(0, xpOf(partner)), atk: b.atk, foeHp: b.foeHp,
+        rate: b.rate === null ? null : Math.round(b.rate * 100)
+      };
+      const key = data.today + JSON.stringify(payload);
+      if (key === battleSent) return;
+      try {
+        await callApi({ ...payload, kills: TimeBattle.kills() });
+        battleSent = key;
+      } catch (error) { console.warn('戰鬥紀錄未同步', error); }
+    }, 1500);
   }
 
   /** 選夥伴，並說明戰鬥數值的由來 */
@@ -302,15 +335,16 @@ ${PLAN_RULES}`;
     const index = RANKS.findIndex(x => x[0] === rank);
     const next = RANKS.slice(0, index).reverse().find(x => formOf(x[0]) > formOf(rank));
     const rows = [['進化', `${FORMS[formOf(rank)]}${next ? `，Lv.${next[1]} 進化為${FORMS[formOf(next[0])]}` : '，已是最終型態'}`]];
+    const shorten = n => Math.round(n * 10) / 10;
+    rows.push(['攻擊', `${Math.round(b.atk).toLocaleString()}｜看等級和 66 天達標率（${b.rate === null ? '尚無紀錄' : `目前 ${Math.round(b.rate * 100)}%`}），全部達標是 0% 的 3 倍`],
+      ['敵人', `血量 ${Math.round(b.foeHp).toLocaleString()} 起｜第 1 天 45，之後每天 +9`]);
     if (s?.ready) {
-      const shorten = n => Math.round(n * 10) / 10;
-      rows.push(['攻擊', `${Math.round(b.atk).toLocaleString()}｜等級和肌力越高越強`],
-        ['攻速', `${shorten(1 / b.interval)} 次/秒｜看心肺，勝過越多同齡人越快`],
+      rows.push(['攻速', `${shorten(1 / b.interval)} 次/秒｜看心肺，勝過越多同齡人越快`],
         ['技能', `${shorten(b.skill)} 倍｜看${escapeHtml(s.lang.name)}等級和專業時數`],
-        ['暴擊', `${Math.round(b.crit * 100)}%｜看近 30 天專注，滿 40 小時達最高`],
+        ['暴擊', `${Math.round(b.crit * 100)}%，傷害 ${shorten(b.critHit)} 倍｜機率看近 30 天專注，倍率看肌力`],
         ['掛機', `最多 ${shorten(b.capHours)} 小時｜看近 30 天閱讀，滿 300 頁達 12 小時`],
         ['流汗', '有能力正在下降，快做相關任務']);
-    } else rows.push(['能力加成', '建立能力狀態後，會影響攻擊、攻速、技能和暴擊']);
+    } else rows.push(['能力加成', '建立能力狀態後，會影響攻速、技能和暴擊']);
     rows.push(['XP', '完成任務的 XP 給當下的夥伴，各自升級；掛機不給 XP']);
     return `<details class="character-notes" ${notesOpen ? 'open' : ''}><summary>換夥伴・怎麼變強</summary>
       <div class="partners">${PARTNERS.map(([icon, name], i) => `<button type="button" data-partner="${i}" aria-pressed="${i === partner}">${icon}<br>${name}<small>Lv.${levelInfo(xpOf(i)).level}</small></button>`).join('')}</div><dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl></details>`;

@@ -1,5 +1,5 @@
 /* TimeBoard 掛機戰鬥畫面：只負責表演與掛機擊敗數，不影響 XP。
-   角色數值由 plus.js 算好後傳入；掛機紀錄只存在這台裝置。 */
+   數值由 plus.js 算好後傳入；擊敗數先存在裝置，再由 plus.js 同步到試算表。 */
 const TimeBattle = (() => {
   const H = 78;            // 邏輯高度（像素畫的 1 格）
   const GROUND = 62;       // 腳底的位置
@@ -240,6 +240,7 @@ const TimeBattle = (() => {
   /** 放進畫面。重繪時沿用同一個元素，戰鬥不會重來 */
   function mount(slot, next) {
     stats = next;
+    record.kills = Math.max(record.kills, next.kills); // 其他裝置的紀錄較多時，以較多的為準
     if (!root) {
       root = document.createElement('div');
       root.className = 'battle';
@@ -256,12 +257,12 @@ const TimeBattle = (() => {
       for (const image of [sheet, partners]) image.addEventListener('load', () => { if (still.matches) draw(performance.now()); });
       requestAnimationFrame(loop);
       settleIdle();
-      showKills();
     }
     floats.replaceChildren(); // 重新插入會讓動畫重播，先清掉
     slot.replaceWith(root);
     canvas.setAttribute('aria-label', next.label);
-    root.querySelector('.battle-stage').textContent = `第 ${next.stage} 關`;
+    root.querySelector('.battle-stage').textContent = `第 ${next.stage} 關・敵人血量 ${Math.round(next.foeHp).toLocaleString()} 起`;
+    showKills();
     resize();
   }
 
@@ -280,5 +281,5 @@ const TimeBattle = (() => {
     damage(Math.max(foe.hp, stats.atk * 10), 'crit', now);
   }
 
-  return { mount, strike };
+  return { mount, strike, kills: () => record.kills };
 })();
