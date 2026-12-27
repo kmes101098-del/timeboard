@@ -115,7 +115,12 @@ ${PLAN_RULES}`;
   const HEALTH = {
     water: { title: '💧 飲水', unit: 'ml', quick: [200, 300, 500] },
     exercise: { title: '🏃 運動', unit: '分鐘', label: '項目，例如慢跑' },
-    meal: { title: '🍱 飲食', unit: 'kcal', label: '吃了什麼' }
+    meal: { title: '🍱 飲食', unit: 'kcal', label: '吃了什麼' },
+    // 以下會累積到能力狀態
+    focus: { title: '🎯 專注', unit: '分鐘', quick: [25, 50], label: '內容（選填）', study: true },
+    pro: { title: '🎓 專業', unit: '分鐘', quick: [30, 60], label: '內容（選填）', study: true },
+    lang: { title: '🗣️ 外語', unit: '分鐘', quick: [15, 30], label: '內容（選填）', study: true },
+    read: { title: '📖 閱讀', unit: '頁', quick: [10, 20], label: '書名（選填）', study: true }
   };
 
   // 階級與最低等級
@@ -378,10 +383,11 @@ ${PLAN_RULES}`;
     }
     // 欄位只有四分之一寬，文字要短
     const warn = x => x.daysLeft > 5 ? '' : `<em>${x.daysLeft ? `${x.daysLeft} 天後下降` : '▼ 下降中'}</em>`;
-    const card = (icon, name, value, gain, bar, note) => `<div class="stat"><span>${icon} ${name}</span>
+    // 有 log 的能力可以點，跳到「紀錄」分頁記錄
+    const card = (icon, name, value, gain, bar, note, log) => `<${log ? `button type="button" data-log="${log}"` : 'div'} class="stat"><span>${icon} ${name}${log ? ' <b>＋</b>' : ''}</span>
         <strong>${value}</strong>${gain > 0 ? `<i class="gain">▲${gain}</i>` : ''}
         ${bar === null ? '' : `<div class="bar" aria-hidden="true"><i style="width:${Math.round(bar * 100)}%"></i></div>`}
-        <small>${note}</small></div>`;
+        <small>${note}</small></${log ? 'button' : 'div'}>`;
     const { vo, push, lang, pro, focus, read } = s;
     const hours = n => n >= 100 ? Math.round(n) : Math.round(n * 10) / 10;
     return `<section class="panel stats"><h2>能力狀態</h2>
@@ -389,10 +395,10 @@ ${PLAN_RULES}`;
       ${card('🫀', '心肺', vo.value.toFixed(1), vo.gain, vo.percentile / 100, warn(vo) || `勝過 ${vo.percentile}%`)}
       ${card('🏋️', '肌力', `${Math.floor(push.value)} 下`, push.gain, push.progress, warn(push) || push.label)}
       <h3>🧠 智力</h3>
-      ${card('🗣️', escapeHtml(lang.name), lang.level, lang.gain, lang.progress, warn(lang) || (lang.next ? `離 ${lang.next} ${lang.hoursLeft} 時` : '最高等級'))}
-      ${card('🎓', escapeHtml(pro.name), `${hours(pro.value)} 時`, pro.gain, Math.min(1, pro.value / pro.target), (pro.value && warn(pro)) || (pro.value >= pro.target ? '已達標' : `目標 ${pro.target}`))}
-      ${card('🎯', '專注', `${hours(focus.value)} 時`, focus.gain, null, '近 30 天')}
-      ${card('📖', '閱讀', `${Math.round(read.value)} 頁`, read.gain, null, '近 30 天')}
+      ${card('🗣️', escapeHtml(lang.name), lang.level, lang.gain, lang.progress, warn(lang) || (lang.next ? `離 ${lang.next} ${lang.hoursLeft} 時` : '最高等級'), 'lang')}
+      ${card('🎓', escapeHtml(pro.name), `${hours(pro.value)} 時`, pro.gain, Math.min(1, pro.value / pro.target), (pro.value && warn(pro)) || (pro.value >= pro.target ? '已達標' : `目標 ${pro.target}`), 'pro')}
+      ${card('🎯', '專注', `${hours(focus.value)} 時`, focus.gain, null, '近 30 天', 'focus')}
+      ${card('📖', '閱讀', `${Math.round(read.value)} 頁`, read.gain, null, '近 30 天', 'read')}
       <button class="text-button" type="button" data-stat-open>校正</button></section>`;
   }
 
@@ -495,6 +501,20 @@ ${PLAN_RULES}`;
   }
 
   /* ---------- 紀錄 ---------- */
+  async function addLog(log) {
+    const before = data.stats;
+    const saved = await send({ action: 'addHealth', ...log });
+    if (saved) showGain(before, PARTNERS.map((_, i) => xpOf(i)));
+    return saved;
+  }
+
+  /** 從能力狀態跳到對應的紀錄欄位 */
+  function openLog(type) {
+    showTab('health');
+    $('log-' + type).scrollIntoView({ block: 'center' });
+    $(`h-${type}-amount`).focus({ preventScroll: true });
+  }
+
   function renderHealth() {
     // 重繪時保留尚未送出的輸入
     const drafts = {};
@@ -509,13 +529,14 @@ ${PLAN_RULES}`;
       }
       const max = Math.max(1, ...totals.map(t => t[1]));
       const rows = logs.filter(r => r.date === data.today).map(r => `
-        <div class="row"><span class="row-main">${escapeHtml(r.label || cfg.title.slice(3))}</span>
+        <div class="row"><span class="row-main">${escapeHtml(r.label || cfg.title.split(' ')[1])}</span>
           <span class="row-side">${r.amount ? `${r.amount} ${cfg.unit}` : '未填熱量'}</span>
           <button class="text-button danger" type="button" data-del-health="${escapeAttr(r.id)}">刪除</button></div>`).join('');
-      const quick = cfg.quick ? `<div class="chip-row">${cfg.quick.map(n => `<button type="button" data-quick="${n}">+${n} ml</button>`).join('')}</div>` : '';
-      return `<section class="panel">
-        <div class="panel-head"><h2>${cfg.title}</h2><span>今天 ${totals[6][1]} ${cfg.unit}</span></div>
-        ${quick}
+      const quick = cfg.quick ? `<div class="chip-row">${cfg.quick.map(n => `<button type="button" data-quick="${n}" data-type="${type}">+${n} ${cfg.unit}</button>`).join('')}</div>` : '';
+      const name = { pro: data.stats?.pro?.name, lang: data.stats?.lang?.name }[type];
+      return `<section class="panel" id="log-${type}">
+        <div class="panel-head"><h2>${cfg.title}${name && name !== cfg.title.split(' ')[1] ? `：${escapeHtml(name)}` : ''}</h2><span>今天 ${totals[6][1]} ${cfg.unit}</span></div>
+        ${cfg.study ? '<p class="hint">會累積到能力狀態，不加 XP。任務已經計入的部分不用再記。</p>' : ''}${quick}
         <form class="inline-form" data-health-form="${type}">
           ${cfg.label ? `<input id="h-${type}-label" maxlength="50" placeholder="${cfg.label}" aria-label="${cfg.label}">` : ''}
           <input id="h-${type}-amount" type="number" inputmode="numeric" min="0" placeholder="${cfg.unit}" aria-label="${cfg.unit}">
@@ -880,7 +901,8 @@ ${PLAN_RULES}`;
     if ('statOpen' in d) return openStatForm();
     if ('partner' in d) return choosePartner(Number(d.partner));
     if ('statCancel' in d) { statForm = null; return renderToday(); }
-    if (d.quick) return send({ action: 'addHealth', type: 'water', amount: Number(d.quick) });
+    if (d.quick) return addLog({ type: d.type, amount: Number(d.quick) });
+    if (d.log) return openLog(d.log);
     if (d.delHealth) return send({ action: 'deleteHealth', id: d.delHealth });
     if (d.chip) return onChip(d.chip, d.value);
     if ('goPlan' in d) {
@@ -963,7 +985,7 @@ ${PLAN_RULES}`;
       const type = form.dataset.healthForm;
       const label = $(`h-${type}-label`);
       const amount = $(`h-${type}-amount`);
-      if (await send({ action: 'addHealth', type, amount: Number(amount.value), label: label ? label.value : '' })) {
+      if (await addLog({ type, amount: Number(amount.value), label: label ? label.value : '' })) {
         $(`h-${type}-amount`).value = '';
         if (label) $(`h-${type}-label`).value = '';
       }
