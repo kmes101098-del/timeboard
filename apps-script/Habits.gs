@@ -10,10 +10,11 @@ const PLUS = {
   MISS_PENALTY: 5,
   MAX_HABITS: 20,
   PLAN_DAYS: 66,
+  PARTNERS: 5, // 夥伴數量，順序與 plus.js 的 PARTNERS 相同
   SHEETS: {
     Habits: ['ID', 'LineUserId', 'Name', 'Icon', 'Days', 'StartDate', 'Active'],
-    XpEvents: ['LineUserId', 'Key', 'Date', 'Amount', 'Status'],
-    Profiles: ['LineUserId', 'PlanStart', 'HardMode', 'SettledTo', 'Goals'],
+    XpEvents: ['LineUserId', 'Key', 'Date', 'Amount', 'Status', 'Partner'],
+    Profiles: ['LineUserId', 'PlanStart', 'HardMode', 'SettledTo', 'Goals', 'Partner', 'Starter'],
     HealthLogs: ['ID', 'LineUserId', 'Date', 'Type', 'Amount', 'Label'],
     ResetTasks: ['ID', 'LineUserId', 'Icon', 'Name', 'Xp', 'Target', 'StartDate', 'Active', 'Stat'],
     ResetPlans: ['ID', 'LineUserId', 'Name', 'Goal', 'Stages', 'Milestones', 'Active'],
@@ -121,6 +122,16 @@ const PLUS_ACTIONS = {
     plusUpdate_('Profiles', profile);
   },
 
+  /** 換夥伴：之後的 XP 都給新夥伴。第一次更換時，至今的 XP 全部留給原本的夥伴（Starter） */
+  setPartner: function (userId, p, today) {
+    const valid = function (n) { return Number.isInteger(n) && n >= 0 && n < PLUS.PARTNERS; };
+    if (!valid(p.partner)) throw new Error('找不到這個夥伴');
+    const profile = getProfile_(userId, today);
+    if (!profile.Starter) profile.Starter = String(valid(p.starter) ? p.starter : p.partner);
+    profile.Partner = String(p.partner);
+    plusUpdate_('Profiles', profile);
+  },
+
   // Life Reset，見 Reset.gs
   startReset: function (userId, p, today) { startReset_(userId, p, today); },
   saveResetTask: function (userId, p, today) { saveResetTask_(userId, p, today); },
@@ -156,10 +167,12 @@ function getPlusData_(userId, today) {
   const profile = getProfile_(userId, today);
   const events = plusRows_('XpEvents', userId);
   const keys = {};
-  let xp = 0;
+  const partnerXp = Array(PLUS.PARTNERS).fill(0);
   events.forEach(function (e) {
     keys[e.Key] = true;
-    xp = Math.max(0, xp + Number(e.Amount));
+    // 還沒換過夥伴時的 XP 沒有標記，屬於原本的夥伴
+    const i = Number(e.Partner || profile.Starter || 0);
+    partnerXp[i] = Math.max(0, partnerXp[i] + Number(e.Amount));
   });
 
   const habits = activeHabits_(userId).map(function (h) {
@@ -180,7 +193,9 @@ function getPlusData_(userId, today) {
   const reset = getResetData_(profile, resetTasks, events, today);
   return {
     today: today,
-    xp: xp,
+    xp: partnerXp.reduce(function (sum, n) { return sum + n; }, 0),
+    partner: profile.Partner === '' ? null : Number(profile.Partner), // null：還沒換過夥伴
+    partnerXp: partnerXp,
     streak: reset && reset.active ? reset.streak : streak_(events, habits),
     reset: reset,
     stats: getStats_(userId, today),
@@ -223,7 +238,7 @@ function settleDays_(userId, today) {
     if (keys['day:' + d]) continue;
     if (inReset_(profile, d)) {
       const settled = settleReset_(profile, d, resetTasks, keys);
-      if (settled) rows.push(Object.assign({ LineUserId: userId, Key: 'day:' + d, Date: d }, settled));
+      if (settled) rows.push(Object.assign({ LineUserId: userId, Key: 'day:' + d, Date: d, Partner: profile.Partner }, settled));
       continue;
     }
     const due = habits.filter(function (h) { return isScheduled_(h, d); });
@@ -232,7 +247,7 @@ function settleDays_(userId, today) {
     rows.push({
       LineUserId: userId, Key: 'day:' + d, Date: d,
       Amount: missed && profile.HardMode === '1' ? -PLUS.MISS_PENALTY * missed : 0,
-      Status: missed ? 'miss' : 'perfect'
+      Status: missed ? 'miss' : 'perfect', Partner: profile.Partner
     });
   }
   plusAppend_('XpEvents', rows);
@@ -252,9 +267,14 @@ function syncNoteXp_(note) {
   addXp_(note.LineUserId, key, plusToday_(), score);
 }
 
+/** XP 給當下的夥伴 */
 function addXp_(userId, key, date, amount) {
   const exists = plusRows_('XpEvents', userId).some(function (e) { return e.Key === key; });
-  if (!exists) plusAppend_('XpEvents', [{ LineUserId: userId, Key: key, Date: date, Amount: amount, Status: '' }]);
+  if (exists) return;
+  const profile = plusRows_('Profiles', userId)[0];
+  plusAppend_('XpEvents', [{
+    LineUserId: userId, Key: key, Date: date, Amount: amount, Status: '', Partner: profile ? profile.Partner : ''
+  }]);
 }
 
 function removeXp_(userId, key) {
