@@ -52,7 +52,7 @@ const tagInfo = n.Tags ? ' #' + String(n.Tags).split(',').join(' #') : '';
 
 ## 規則
 - 習慣完成 +10 XP；便條完成得到當下的緊急分數（1–10 XP）；取消完成會扣回。
-- 升級所需 XP 逐級成指數增加（見下方 Life Reset 規則）。角色圖由 `plus.js` 的 `characterSvg` 繪製，動物與裝備看階級，體格與配件看能力狀態。
+- 升級所需 XP 逐級成指數增加（見下方 Life Reset 規則）。「今天」上方是掛機戰鬥：`battle.js` 負責畫面，戰鬥數值由 `battleStats` 依等級與能力計算。掛機擊敗數只存在瀏覽器，不影響 XP。怪物圖 `battle.png` 取自 32x32 Micro Pixel Art - Elemental Monsters Pack，夥伴圖 `partners.png` 取自 Evolving Creatures by MEKAI GAMES；兩者僅供本專案使用，請勿另外散布、轉售或用於訓練 AI。
 - 每天以台灣時間午夜換日，只能打當天的卡。
 - 當天排定的習慣全部完成才累計連續天數；沒有排定的日子略過。
 - 困難模式：每漏一個習慣扣 5 XP，最低 0。
