@@ -159,3 +159,16 @@ function sendDailyMorningBriefing() {
   });
 }
 ```
+
+
+## LINE 直接打卡（Checkin.gs）
+
+- 傳「打卡」「習慣」或「任務」：列出今天的項目，點一下完成，再點一下取消。
+- 傳「打卡 閱讀」：直接完成名稱符合的項目；有多個符合時會列出來讓你選。
+
+XP、全勤加給、達標、能力狀態與夥伴的規則都和網頁相同。使用回覆訊息，不佔推播額度。只能在一對一聊天中使用；隔天點舊卡片不會打卡，會改為顯示今天的項目。
+
+部署：
+1. 新增指令碼檔案 `Checkin`，貼上 `Checkin.gs`。
+2. 主程式 `doPost` 裡，將 `(payload.events || []).forEach(handleLineEvent_);` 改成 `(payload.events || []).forEach(handleCheckinEvent_);`
+3. 依第 4 節重新部署。前端不用更新。
